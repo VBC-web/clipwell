@@ -301,6 +301,10 @@ class YtDlpService:
     def ffmpeg_available(self) -> bool:
         return self._ffmpeg is not None
 
+    @property
+    def ffmpeg_location(self) -> str | None:
+        return self._ffmpeg
+
     def _resolve_cookies(self) -> str | None:
         if not self.settings.cookies_file:
             return None

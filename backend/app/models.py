@@ -8,7 +8,7 @@ from pydantic.alias_generators import to_camel
 
 from .url_policy import Platform
 
-JobStatus = Literal["queued", "downloading", "processing", "ready", "error", "expired"]
+JobStatus = Literal["queued", "downloading", "trimming", "merging", "processing", "ready", "error", "expired"]
 
 
 class ApiModel(BaseModel):
@@ -30,6 +30,8 @@ class ExtractRequest(StrictRequest):
 class DownloadRequest(StrictRequest):
     media_id: str = Field(min_length=10, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
     option_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+    start_time: float | None = Field(default=None, ge=0)
+    end_time: float | None = Field(default=None, ge=0)
 
 
 class CaptionRequest(StrictRequest):

@@ -20,7 +20,7 @@ from .models import JobOut, JobStatus
 
 logger = logging.getLogger("clipwell.jobs")
 
-_ACTIVE_STATUSES: frozenset[JobStatus] = frozenset({"queued", "downloading", "processing"})
+_ACTIVE_STATUSES: frozenset[JobStatus] = frozenset({"queued", "downloading", "trimming", "processing"})
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 
@@ -49,6 +49,9 @@ class Job:
     eta_seconds: int | None = None
     path: Path | None = None
     media_type: str | None = None
+    start_time: float | None = None
+    end_time: float | None = None
+    trim_mode: bool = False
     created_at: float = field(default_factory=time.monotonic)
     created_wall: float = field(default_factory=time.time)
     expires_at: float | None = None
@@ -104,7 +107,13 @@ class JobManager:
     def jobs_dir(self) -> Path:
         return self.settings.temp_path / "jobs"
 
-    def create(self, media: MediaRecord, option_id: str) -> Job:
+    def create(
+        self,
+        media: MediaRecord,
+        option_id: str,
+        start_time: float | None = None,
+        end_time: float | None = None,
+    ) -> Job:
         plan = media.options.get(option_id)
         if plan is None:
             raise AppError(
@@ -112,6 +121,27 @@ class JobManager:
                 "That format is no longer available. Read the link again to refresh the options.",
                 status_code=422,
             )
+
+        # Validate trim times
+        if start_time is not None or end_time is not None:
+            if start_time is None or end_time is None:
+                raise AppError(
+                    "invalid_trim_times",
+                    "Both start time and end time are required for trimming.",
+                    status_code=422,
+                )
+            if end_time <= start_time:
+                raise AppError(
+                    "invalid_trim_times",
+                    "End time must be after start time.",
+                    status_code=422,
+                )
+            if start_time < 0 or end_time < 0:
+                raise AppError(
+                    "invalid_trim_times",
+                    "Times must be positive numbers.",
+                    status_code=422,
+                )
 
         active = sum(1 for job in self._jobs.values() if job.active)
         if active >= self.settings.max_pending_jobs:
@@ -122,6 +152,8 @@ class JobManager:
                 retry_after=20,
             )
 
+        trim_mode = start_time is not None and end_time is not None
+
         job = Job(
             id=secrets.token_urlsafe(18),
             media_id=media.id,
@@ -129,6 +161,9 @@ class JobManager:
             title=media.title,
             source_url=media.source_url,
             plan=plan,
+            start_time=start_time,
+            end_time=end_time,
+            trim_mode=trim_mode,
         )
         self._jobs[job.id] = job
         task = asyncio.create_task(self._run(job), name=f"clipwell-job-{job.id}")
@@ -165,13 +200,65 @@ class JobManager:
                     report,
                 )
 
+                # Trim segment if requested (TrimTube pattern: FFmpeg -c copy,
+                # stream copy = instant, no re-encoding).
+                final_path = path
+                if job.trim_mode and job.start_time is not None and job.end_time is not None:
+                    job.status = "trimming"
+                    job.progress = 92
+                    job.stage = "Trimming segment"
+                    job.message = "Cutting the selected segment..."
+
+                    ffmpeg_path = self.service.ffmpeg_location
+                    if not ffmpeg_path:
+                        raise AppError(
+                            "trim_unavailable",
+                            "Trimming requires FFmpeg. Please try downloading the full video instead.",
+                            status_code=422,
+                        )
+
+                    trimmed_path = workdir / f"{path.stem}_trimmed{path.suffix}"
+                    import subprocess as _subprocess
+
+                    trim_cmd = [
+                        ffmpeg_path,
+                        "-y",
+                        "-i",
+                        str(path),
+                        "-ss",
+                        str(job.start_time),
+                        "-to",
+                        str(job.end_time),
+                        "-c",
+                        "copy",
+                        "-avoid_negative_ts",
+                        "make_zero",
+                        "-fflags",
+            "+genpts",
+                        str(trimmed_path),
+                    ]
+
+                    def _trim() -> None:
+                        _subprocess.run(trim_cmd, check=True, capture_output=True)
+
+                    loop = asyncio.get_event_loop()
+                    await loop.run_in_executor(None, _trim)
+
+                    # Remove the full download to save disk space
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+
+                    final_path = trimmed_path
+
                 job.status = "processing"
                 job.progress = 95
                 job.stage = "Preparing the file"
 
-                ext = path.suffix.lower().lstrip(".") or job.plan.ext
-                job.path = path
-                job.size_bytes = path.stat().st_size
+                ext = final_path.suffix.lower().lstrip(".") or job.plan.ext
+                job.path = final_path
+                job.size_bytes = final_path.stat().st_size
                 job.filename = f"{_slugify(job.title)}.{ext}"
                 job.media_type = self.service.guess_media_type(job.filename)
                 job.progress = 100

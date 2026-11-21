@@ -169,7 +169,12 @@ async def create_download(payload: DownloadRequest, request: Request) -> JobOut:
     allow_request(limiter, request, settings, "download", settings.rate_download_per_minute)
 
     record = store.get(payload.media_id)
-    job = jobs.create(record, payload.option_id)
+    job = jobs.create(
+        record,
+        payload.option_id,
+        start_time=payload.start_time,
+        end_time=payload.end_time,
+    )
     return job.to_out()
 
 
