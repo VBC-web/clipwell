@@ -10,6 +10,8 @@ interface Props {
 const stageLabels: Record<DownloadJob['status'], string> = {
   queued: 'Waiting for a download slot',
   downloading: 'Downloading from the platform',
+  trimming: 'Trimming segment',
+  merging: 'Merging clips',
   processing: 'Preparing the file',
   ready: 'Your file is ready',
   error: 'The download could not be completed',
@@ -18,7 +20,10 @@ const stageLabels: Record<DownloadJob['status'], string> = {
 
 export function DownloadProgress({ job, onRetry }: Props) {
   const isTerminal = job.status === 'ready' || job.status === 'error' || job.status === 'expired';
-  const displayProgress = job.status === 'processing' ? Math.max(job.progress, 94) : job.progress;
+  const displayProgress =
+    job.status === 'processing' || job.status === 'trimming'
+      ? Math.max(job.progress, 90)
+      : job.progress;
 
   if (job.status === 'ready' && job.downloadUrl) {
     return (

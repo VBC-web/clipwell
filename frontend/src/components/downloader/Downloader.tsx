@@ -88,6 +88,9 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
   const [job, setJob] = useState<DownloadJob | null>(null);
   const [starting, setStarting] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [startTime, setStartTime] = useState<string>('');
+  const [endTime, setEndTime] = useState<string>('');
+  const [isTrimming, setIsTrimming] = useState(false);
 
   const platformDefinition = platform ? PLATFORMS[platform] : null;
   const isHome = !platform;
@@ -101,7 +104,8 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
   );
 
   const pendingJob = Boolean(
-    job && ['queued', 'downloading', 'processing'].includes(job.status),
+    job &&
+      ['queued', 'downloading', 'trimming', 'processing'].includes(job.status),
   );
 
   const showToast = useCallback((message: string, tone: ToastTone = 'info') => {
@@ -314,19 +318,63 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
     const optionId = tab === 'video' ? videoId : tab === 'audio' ? audioId : null;
     if (!optionId) return;
 
+    // Trim requires video + FFmpeg merge
+    const hasStart = startTime.trim() !== '';
+    const hasEnd = endTime.trim() !== '';
+    if ((hasStart || hasEnd) && tab !== 'video') {
+      showToast('Trimming is only available for video downloads.', 'error');
+      return;
+    }
+    if (hasStart !== hasEnd) {
+      showToast('Both start and end time are required for trimming.', 'error');
+      return;
+    }
+
+    const startSec = hasStart ? parseTime(startTime) : null;
+    const endSec = hasEnd ? parseTime(endTime) : null;
+    if ((startSec !== null || endSec !== null) && (startSec === null || endSec === null || endSec <= startSec)) {
+      showToast('End time must be after start time.', 'error');
+      return;
+    }
+    if (media.durationSeconds && endSec && endSec > media.durationSeconds) {
+      showToast(`End time exceeds video duration (${Math.floor(media.durationSeconds / 60)}:${String(Math.floor(media.durationSeconds % 60)).padStart(2, '0')}).`, 'error');
+      return;
+    }
+
+    setIsTrimming(Boolean(startSec !== null));
     setStarting(true);
     setJob(null);
     setToast(null);
 
     try {
-      const created = await createDownload(media.mediaId, optionId);
+      const created = await createDownload(media.mediaId, optionId, startSec, endSec);
       setJob(created);
-      showToast('Download queued. This can take a moment for larger files.', 'info');
+      showToast(
+        startSec !== null && endSec !== null
+          ? `Trim queued: ${formatTime(startSec)} – ${formatTime(endSec)}`
+          : 'Download queued. This can take a moment for larger files.',
+        'info',
+      );
     } catch (error) {
       setToast({ message: errorMessage(error), tone: 'error' });
     } finally {
       setStarting(false);
+      setIsTrimming(false);
     }
+  }
+
+  function parseTime(value: string): number | null {
+    const match = value.match(/^(\d+):(\d{2})$/);
+    if (!match) return null;
+    const minutes = parseInt(match[1], 10);
+    const seconds = parseInt(match[2], 10);
+    return minutes * 60 + seconds;
+  }
+
+  function formatTime(seconds: number): string {
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
   }
 
   const helperText = (() => {
@@ -597,6 +645,76 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
 
       {media && (
         <div ref={resultRef} className="scroll-mt-24 pt-8">
+          {tab === 'video' && media.videoOptions.length > 0 && (
+            <section className="card mt-6 overflow-hidden animate-rise" aria-labelledby="trim-heading">
+              <div className="border-b border-line px-4 pt-4 md:px-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 id="trim-heading" className="font-sans text-base font-[750] tracking-[-0.01em] text-ink">
+                      Trim segment (optional)
+                    </h2>
+                    <p className="mt-0.5 text-xs text-muted">
+                      Download only a portion of the video. Times are relative to the full source.
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="p-4 md:p-5">
+                <div className="grid gap-3 sm:grid-cols-4 items-end">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-[650] uppercase tracking-[0.1em] text-muted">Start time</label>
+                    <input
+                      type="text"
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                      placeholder="0:00"
+                      className="text-input"
+                      aria-label="Start time (MM:SS)"
+                    />
+                    <p className="mt-0.5 text-[0.65rem] text-muted">
+                      {media.durationSeconds ? `0 – ${formatTime(media.durationSeconds)}` : 'MM:SS'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-[650] uppercase tracking-[0.1em] text-muted">End time</label>
+                    <input
+                      type="text"
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                      placeholder="1:30"
+                      className="text-input"
+                      aria-label="End time (MM:SS)"
+                    />
+                    <p className="mt-0.5 text-[0.65rem] text-muted">
+                      {media.durationSeconds ? `0 – ${formatTime(media.durationSeconds)}` : 'MM:SS'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1 items-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStartTime('');
+                        setEndTime('');
+                      }}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                  <div className="flex flex-col gap-1 items-end">
+                    <span className="text-xs text-muted">
+                      {isTrimming ? 'Trimming enabled' : 'Full video'}
+                    </span>
+                  </div>
+                </div>
+                {isTrimming && (
+                  <p className="mt-2 text-[0.68rem] text-success">
+                    Trim will cut from {formatTime(parseTime(startTime) || 0)} to {formatTime(parseTime(endTime) || 0)}.
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
           <DownloadPanel
             media={media}
             tab={tab}

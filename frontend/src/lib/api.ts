@@ -49,7 +49,7 @@ export interface MediaInfo {
 
 export interface DownloadJob {
   jobId: string;
-  status: 'queued' | 'downloading' | 'processing' | 'ready' | 'error' | 'expired';
+  status: 'queued' | 'downloading' | 'trimming' | 'merging' | 'processing' | 'ready' | 'error' | 'expired';
   progress: number;
   stage: string;
   message: string | null;
@@ -169,10 +169,15 @@ export function extractMedia(url: string): Promise<MediaInfo> {
   });
 }
 
-export function createDownload(mediaId: string, optionId: string): Promise<DownloadJob> {
+export function createDownload(
+  mediaId: string,
+  optionId: string,
+  startTime?: number | null,
+  endTime?: number | null,
+): Promise<DownloadJob> {
   return request<DownloadJob>('/api/download', {
     method: 'POST',
-    body: JSON.stringify({ mediaId, optionId }),
+    body: JSON.stringify({ mediaId, optionId, startTime, endTime }),
     timeoutMs: 20_000,
   });
 }
