@@ -3,7 +3,7 @@ export const SITE = {
   legalName: 'Clipwell',
   tagline: 'Public media, saved cleanly.',
   description:
-    'Download public videos, audio and captions from seven major platforms with a clean, privacy-minded downloader.',
+    'Download public videos, audio and captions from eight major platforms with a clean, privacy-minded downloader.',
   email: 'hello@clipwell.app',
   supportEmail: 'support@clipwell.app',
   privacyEmail: 'privacy@clipwell.app',

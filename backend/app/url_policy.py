@@ -19,7 +19,7 @@ class Platform(str, Enum):
     KICK = "kick"
     TWITCH = "twitch"
     TWITTER = "twitter"
-
+    THREADS = "threads"
 
 @dataclass(frozen=True, slots=True)
 class PlatformSpec:
@@ -42,6 +42,7 @@ PLATFORMS: dict[Platform, PlatformSpec] = {
     Platform.KICK: PlatformSpec(Platform.KICK, "Kick", ("kick.com",)),
     Platform.TWITCH: PlatformSpec(Platform.TWITCH, "Twitch", ("twitch.tv",)),
     Platform.TWITTER: PlatformSpec(Platform.TWITTER, "X (Twitter)", ("twitter.com", "x.com")),
+    Platform.THREADS: PlatformSpec(Platform.THREADS, "Threads", ("threads.net", "threads.com")),
 }
 
 SUPPORTED_NAMES = ", ".join(spec.name for spec in PLATFORMS.values())
@@ -145,6 +146,11 @@ def _looks_like_twitter(path: str) -> bool:
     return bool(re.match(r"^/(?:i/(?:web/)?status|[^/]+/status)/\d+", path, re.I))
 
 
+def _looks_like_threads(path: str) -> bool:
+    # Threads posts: /@user/post/CODE or /t/CODE
+    return bool(re.match(r"^/(?:@[^/]+/post/|t/)[A-Za-z0-9_-]+", path, re.I))
+
+
 _NOT_MEDIA_HINTS = {
     Platform.INSTAGRAM: "Use the direct link to a public Reel, feed video or IGTV post. Profile and story links are not supported.",
     Platform.FACEBOOK: "Use the direct link to a public Facebook video, reel or Watch page.",
@@ -153,6 +159,7 @@ _NOT_MEDIA_HINTS = {
     Platform.KICK: "Use a public Kick VOD or clip link. Live channel pages are not supported.",
     Platform.TWITCH: "Use a Twitch VOD or clip link. Live channel pages are not supported.",
     Platform.TWITTER: "Use a direct link to an individual X post that contains native video. t.co short links are not accepted.",
+    Platform.THREADS: "Use a direct link to an individual Threads post that contains native video.",
 }
 
 
@@ -213,6 +220,8 @@ def validate_url(raw: str, expected_platform: Platform | None = None) -> Validat
         is_media = _looks_like_kick(parsed)
     elif platform is Platform.TWITCH:
         is_media = _looks_like_twitch(parsed)
+    elif platform is Platform.THREADS:
+        is_media = _looks_like_threads(path)
     else:
         is_media = _looks_like_twitter(path)
 

@@ -6,6 +6,7 @@ export const PLATFORM_KEYS = [
   'kick',
   'twitch',
   'twitter',
+  'threads',
 ] as const;
 
 export type PlatformKey = (typeof PLATFORM_KEYS)[number];
@@ -92,6 +93,16 @@ export const PLATFORMS: Record<PlatformKey, PlatformDefinition> = {
     inputPlaceholder: 'https://x.com/username/status/…',
     homeNote: 'Public posts with native video',
   },
+  threads: {
+    key: 'threads',
+    name: 'Threads',
+    shortName: 'Threads',
+    slug: 'threads-video-downloader',
+    hostname: 'threads.net',
+    colorClass: 'platform-color-threads',
+    inputPlaceholder: 'https://www.threads.net/@username/post/…',
+    homeNote: 'Public posts with native video',
+  },
 };
 
 export const PLATFORM_HOSTS: Record<PlatformKey, string[]> = {
@@ -102,6 +113,7 @@ export const PLATFORM_HOSTS: Record<PlatformKey, string[]> = {
   kick: ['kick.com'],
   twitch: ['twitch.tv'],
   twitter: ['twitter.com', 'x.com'],
+  threads: ['threads.net', 'threads.com'],
 };
 
 export interface UrlCheck {

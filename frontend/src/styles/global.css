@@ -650,6 +650,13 @@
     --platform: #f4f4f4;
   }
 
+  .platform-color-threads {
+    --platform: #000000;
+  }
+  .dark .platform-color-threads {
+    --platform: #ffffff;
+  }
+
   .platform-mark {
     display: grid;
     width: 2.5rem;
