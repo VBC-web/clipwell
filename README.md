@@ -18,7 +18,7 @@ Live extraction from real platforms is inherently fragile. During development, Y
 
 ## Features
 
-- Seven platform-specific downloader pages with unique copy, FAQs and SEO metadata.
+- Eight platform-specific downloader pages with unique copy, FAQs and SEO metadata.
 - Homepage with universal URL input, paste button, platform auto-detection and correct-downloader redirect.
 - Client-side and server-side URL validation, including platform mismatch guidance.
 - SSRF-resistant domain allowlist. Profiles, playlists, photo posts, live channels and private content are rejected with actionable messages.
@@ -306,7 +306,7 @@ The current legal pages are written as a serious starting point, not as jurisdic
 
 ## Security model
 
-- **Domain allowlist:** only the seven platform host families are accepted. Subdomain matching is boundary-aware, so `instagram.com.evil.example` is rejected.
+- **Domain allowlist:** only the eight platform host families are accepted. Subdomain matching is boundary-aware, so `instagram.com.evil.example` is rejected.
 - **No arbitrary URLs:** the backend re-validates every submitted URL before invoking yt-dlp. Private IPs, unusual ports, credentials in URLs, non-HTTP schemes, profiles and playlist pages are rejected.
 - **No shell:** yt-dlp is invoked with `asyncio.create_subprocess_exec` and an argument list. URLs are passed as data, never interpolated into a shell string.
 - **No credentials:** the service never accepts cookies, sessions, passwords or DRM keys, and does not attempt access-control bypasses.
