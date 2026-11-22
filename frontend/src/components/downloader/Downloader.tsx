@@ -645,7 +645,7 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
 
       {media && (
         <div ref={resultRef} className="scroll-mt-24 pt-8">
-          {tab === 'video' && media.videoOptions.length > 0 && (
+          {tab === 'video' && media.videoOptions.length > 0 && (media.durationSeconds ?? 0) >= 600 && (
             <section className="card mt-6 overflow-hidden animate-rise" aria-labelledby="trim-heading">
               <div className="border-b border-line px-4 pt-4 md:px-5">
                 <div className="flex items-start justify-between gap-3">
