@@ -27,3 +27,17 @@ def test_tiktok_extraction_uses_ytdlp(monkeypatch, base_settings, media_info: di
 
     assert result.platform is Platform.TIKTOK
     assert calls == [("https://www.tiktok.com/@creator/video/123456789", Platform.TIKTOK)]
+
+
+def test_youtube_uses_po_token_provider_and_client_order(base_settings) -> None:
+    service = YtDlpService(base_settings)
+
+    base_args = service._base_args()
+    assert "--extractor-args" in base_args
+    assert "youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416" in base_args
+
+    platform_args = service._platform_args(
+        "https://www.youtube.com/watch?v=abcdefghijk", Platform.YOUTUBE
+    )
+    assert "youtube:player_client=mweb,tv,web_safari" in platform_args
+

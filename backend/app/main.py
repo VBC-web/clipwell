@@ -137,6 +137,8 @@ async def health(request: Request) -> dict[str, Any]:
         "ytdlp": service.available,
         "ffmpeg": service.ffmpeg_available,
         "deno": getattr(service, "deno_available", False),
+        "node": getattr(service, "node_available", False),
+        "pot_provider": getattr(service, "pot_provider_configured", False),
     }
 
 

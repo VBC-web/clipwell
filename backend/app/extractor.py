@@ -267,12 +267,27 @@ def _resolve_deno() -> str | None:
     return None
 
 
+def _resolve_node() -> str | None:
+    """Locate the Node.js executable (fallback JS runtime, also powers bgutil)."""
+    env = os.environ.get("NODE_PATH")
+    if env and Path(env).is_file():
+        return str(Path(env).resolve())
+    found = shutil.which("node")
+    if found:
+        return found
+    for candidate in ("/usr/local/bin/node", "/usr/bin/node"):
+        if Path(candidate).is_file():
+            return candidate
+    return None
+
+
 class YtDlpService:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self._command = _resolve_ytdlp(settings)
         self._ffmpeg = _resolve_ffmpeg(settings)
         self._deno = _resolve_deno()
+        self._node = _resolve_node()
         self._extract_cache: dict[str, tuple[float, 'Extraction']] = {}
         self._extract_cache_ttl = getattr(settings, 'extract_cache_ttl_seconds', 300)
         if self._command is None:
@@ -292,6 +307,14 @@ class YtDlpService:
     @property
     def deno_available(self) -> bool:
         return self._deno is not None
+
+    @property
+    def node_available(self) -> bool:
+        return self._node is not None
+
+    @property
+    def pot_provider_configured(self) -> bool:
+        return bool(self.settings.pot_provider_url)
 
     @property
     def available(self) -> bool:
@@ -333,7 +356,11 @@ class YtDlpService:
         if self.settings.pot_provider_url:
             args.extend(["--extractor-args", f"youtubepot-bgutilhttp:base_url={self.settings.pot_provider_url}"])
         if self.settings.use_js_runtime:
-            args.extend(["--js-runtimes", "node"])
+            # Prefer Deno (installed in the image), fall back to Node.js.
+            if self._deno:
+                args.extend(["--js-runtimes", "deno"])
+            if self._node:
+                args.extend(["--js-runtimes", "node"])
         if self.settings.remote_components:
             args.extend(["--remote-components", self.settings.remote_components])
         if self.settings.force_ipv4:
@@ -354,11 +381,12 @@ class YtDlpService:
         is_kick = (platform is not None and platform.value == "kick") or "kick.com" in lowered
 
         if is_youtube:
-            # Try multiple player clients in order (Autoclip v2 technique): the
-            # cookie-free mobile/TV clients frequently slip past YouTube's
-            # "confirm you're not a bot" wall that the default web client trips.
-            args.extend(["--extractor-args", "youtube:player_client=android,ios,tv,mweb,web"])
-            args.extend(["--user-agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 16_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.5 Mobile/15E148 Safari/604.1"])
+            # The PO-token provider works with the web-based clients. Mobile and
+            # TV clients do not send PO tokens and are the ones that trip the
+            # "confirm you're not a bot" wall on datacenter IPs.
+            players = (self.settings.youtube_player_client or "").strip()
+            if players:
+                args.extend(["--extractor-args", f"youtube:player_client={players}"])
             # Speed: fetch fragments in parallel for DASH/HLS streams.
             args.extend(["--concurrent-fragments", "8"])
         elif is_tiktok:

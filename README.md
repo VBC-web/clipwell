@@ -258,6 +258,21 @@ No real network extraction is required for the suite. When testing manually agai
 
 To expose the API on a different origin instead of same-origin proxying, set `PUBLIC_API_BASE_URL` and `ALLOWED_ORIGINS` appropriately, then rebuild the frontend image.
 
+### YouTube PO tokens
+
+The backend image bundles the [bgutil PO-token provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider) and `entrypoint.sh` starts it on `127.0.0.1:4416` before Uvicorn. No second container, private-network hostname or public endpoint is required.
+
+A proof-of-origin token makes datacenter traffic look more like a real browser session, but it does not bypass IP-based login walls. If YouTube still returns a bot check, the remaining fix is to supply a cookie file (see `COOKIES_FILE`); the application never asks end users for accounts.
+
+Relevant settings:
+
+```dotenv
+POT_PROVIDER_URL=http://127.0.0.1:4416
+YOUTUBE_PLAYER_CLIENT=mweb,tv,web_safari
+```
+
+Set `YOUTUBE_PLAYER_CLIENT` to an empty value to let yt-dlp choose its own client order. Check `/api/health` for `pot_provider`, `node` and `deno` flags.
+
 ### Why one worker?
 
 Media tokens, download jobs and rate-limit counters live in process memory. Running multiple Uvicorn workers or multiple backend replicas would break status polling and make limits inconsistent. Run exactly one backend worker. To scale horizontally later, replace the in-memory `MediaStore`, `JobManager` and `SlidingWindowLimiter` with Redis/queue-backed implementations.
@@ -277,7 +292,7 @@ Use the included `render.yaml` as a Blueprint, or create a Docker web service ma
 - Health check path: `/api/health`
 - One instance only (do not scale horizontally)
 
-Set `ALLOWED_ORIGINS` to your frontend origin. Render provides `PORT` automatically only for non-Docker services; the Dockerfile already listens on `8000`, so either keep the service port at `8000` or change the Dockerfile `CMD` to bind to `$PORT`.
+Set `ALLOWED_ORIGINS` to your frontend origin. Render provides `PORT` automatically only for non-Docker services; the Dockerfile already listens on `8000`, so either keep the service port at `8000` or change the Dockerfile `CMD` to bind to `$PORT`. The bundled PO-token provider runs inside the same container, so no extra Render service is needed.
 
 ### Railway
 

@@ -18,6 +18,10 @@ services:
         value: "true"
       - key: COOKIES_FILE
         sync: false
+      - key: POT_PROVIDER_URL
+        value: http://127.0.0.1:4416
+      - key: YOUTUBE_PLAYER_CLIENT
+        value: mweb,tv,web_safari
       - key: TEMP_DIR
         value: /tmp/clipwell-api
       - key: MAX_FILE_SIZE_MB
