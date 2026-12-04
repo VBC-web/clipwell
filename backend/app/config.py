@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     extract_timeout_seconds: int = 60
     caption_timeout_seconds: int = 75
     job_timeout_seconds: int = 1800
+    transcribe_timeout_seconds: int = 1800
+    transcribe_max_duration_seconds: int = 7200
     socket_timeout_seconds: int = 20
     max_duration_seconds: int = 14_400
     max_file_size_mb: int = 2000
@@ -50,8 +52,21 @@ class Settings(BaseSettings):
     download_ttl_seconds: int = 900
     caption_ttl_seconds: int = 900
 
+    # Local speech-to-text. No paid API is used; the model is downloaded once
+    # and cached. "base" is the safest default for small containers; set
+    # WHISPER_MODEL=small (or medium) for higher accuracy when RAM allows.
+    transcribe_enabled: bool = True
+    whisper_model: str = "base"
+    whisper_device: str = "cpu"
+    whisper_compute_type: str = "int8"
+    whisper_cpu_threads: int = 2
+    whisper_model_dir: str | None = None
+    transcribe_ttl_seconds: int = 3600
+
     max_concurrent_jobs: int = 2
     max_pending_jobs: int = 20
+    max_concurrent_transcriptions: int = 1
+    max_pending_transcriptions: int = 4
     max_media_records: int = 500
     max_request_body_bytes: int = 65536
     max_caption_bytes: int = 2_000_000
@@ -61,6 +76,7 @@ class Settings(BaseSettings):
     rate_download_per_minute: int = 6
     rate_status_per_minute: int = 180
     rate_caption_per_minute: int = 10
+    rate_transcribe_per_minute: int = 3
     rate_file_per_minute: int = 30
 
     @property

@@ -56,12 +56,46 @@ export interface DownloadJob {
   etaSeconds: number | null;
 }
 
+export interface TranscriptSegment {
+  startSeconds: number;
+  endSeconds: number;
+  text: string;
+}
+
 export interface CaptionContent {
   lang: string;
   label: string;
   auto: boolean;
   text: string;
   srt: string;
+  segments: TranscriptSegment[];
+}
+
+export type TranscriptionStatus =
+  | 'queued'
+  | 'downloading'
+  | 'transcribing'
+  | 'ready'
+  | 'error'
+  | 'expired';
+
+export interface TranscriptionJob {
+  transcriptionId: string;
+  status: TranscriptionStatus;
+  progress: number;
+  stage: string;
+  message: string | null;
+  error: string | null;
+  etaSeconds: number | null;
+  model: string | null;
+  language: string | null;
+  languageProbability: number | null;
+  durationSeconds: number | null;
+  segments: TranscriptSegment[];
+  text: string;
+  srt: string;
+  vtt: string;
+  expiresAt: string | null;
 }
 
 interface ErrorEnvelope {
@@ -177,11 +211,58 @@ export function createDownload(
   });
 }
 
-// Stream job progress via Server-Sent Events (inspired by Autoclip v2).
-// Falls back to polling when EventSource is unavailable or fails.
-export function streamJob(
-  jobId: string,
-  onUpdate: (job: DownloadJob) => void,
+function terminal(status: string): boolean {
+  return status === 'ready' || status === 'error' || status === 'expired';
+}
+
+function parseJob(raw: Record<string, any>): DownloadJob {
+  return {
+    jobId: raw.jobId || raw.job_id,
+    status: raw.status,
+    progress: raw.progress,
+    stage: raw.stage,
+    message: raw.message,
+    error: raw.error,
+    filename: raw.filename,
+    sizeBytes: raw.sizeBytes ?? raw.size_bytes,
+    downloadUrl: raw.downloadUrl || raw.download_url,
+    expiresAt: raw.expiresAt || raw.expires_at,
+    etaSeconds: raw.etaSeconds ?? raw.eta_seconds ?? null,
+  };
+}
+
+function parseTranscription(raw: Record<string, any>): TranscriptionJob {
+  return {
+    transcriptionId: raw.transcriptionId || raw.transcription_id,
+    status: raw.status,
+    progress: raw.progress,
+    stage: raw.stage,
+    message: raw.message,
+    error: raw.error,
+    etaSeconds: raw.etaSeconds ?? raw.eta_seconds ?? null,
+    model: raw.model ?? null,
+    language: raw.language ?? null,
+    languageProbability: raw.languageProbability ?? raw.language_probability ?? null,
+    durationSeconds: raw.durationSeconds ?? raw.duration_seconds ?? null,
+    segments: (raw.segments || []).map((segment: Record<string, any>) => ({
+      startSeconds: segment.startSeconds ?? segment.start_seconds ?? 0,
+      endSeconds: segment.endSeconds ?? segment.end_seconds ?? 0,
+      text: segment.text || '',
+    })),
+    text: raw.text || '',
+    srt: raw.srt || '',
+    vtt: raw.vtt || '',
+    expiresAt: raw.expiresAt || raw.expires_at || null,
+  };
+}
+
+// Stream progress via Server-Sent Events, with polling fallback when
+// EventSource is unavailable or the connection drops.
+function streamProgress<T extends { status: string }>(
+  path: string,
+  parse: (raw: Record<string, any>) => T,
+  poll: () => Promise<T>,
+  onUpdate: (value: T) => void,
   onDone: () => void,
   onError: (err: unknown) => void,
 ): () => void {
@@ -195,43 +276,30 @@ export function streamJob(
     if (pollTimer) { window.clearTimeout(pollTimer); pollTimer = null; }
   };
 
-  const poll = async () => {
+  const pollOnce = async () => {
     if (closed) return;
     try {
-      const next = await getJob(jobId);
+      const next = await poll();
       if (closed) return;
       onUpdate(next);
-      if (next.status === 'ready' || next.status === 'error' || next.status === 'expired') {
+      if (terminal(next.status)) {
         cleanup(); onDone(); return;
       }
     } catch (err) {
       if (!closed) { onError(err); }
       return;
     }
-    if (!closed) pollTimer = window.setTimeout(poll, 1200);
+    if (!closed) pollTimer = window.setTimeout(pollOnce, 1200);
   };
 
   try {
-    es = new EventSource(apiUrl(`/api/jobs/${encodeURIComponent(jobId)}/stream`));
+    es = new EventSource(apiUrl(path));
     es.onmessage = (ev) => {
       if (closed) return;
       try {
-        const raw = JSON.parse(ev.data);
-        const next: DownloadJob = {
-          jobId: raw.jobId || raw.job_id,
-          status: raw.status,
-          progress: raw.progress,
-          stage: raw.stage,
-          message: raw.message,
-          error: raw.error,
-          filename: raw.filename,
-          sizeBytes: raw.sizeBytes ?? raw.size_bytes,
-          downloadUrl: raw.downloadUrl || raw.download_url,
-          expiresAt: raw.expiresAt || raw.expires_at,
-          etaSeconds: raw.etaSeconds ?? raw.eta_seconds ?? null,
-        };
+        const next = parse(JSON.parse(ev.data));
         onUpdate(next);
-        if (next.status === 'ready' || next.status === 'error' || next.status === 'expired') {
+        if (terminal(next.status)) {
           cleanup(); onDone();
         }
       } catch {}
@@ -239,13 +307,45 @@ export function streamJob(
     es.onerror = () => {
       if (closed) return;
       if (es) { try { es.close(); } catch {} es = null; }
-      void poll();
+      void pollOnce();
     };
   } catch {
-    void poll();
+    void pollOnce();
   }
 
   return cleanup;
+}
+
+export function streamJob(
+  jobId: string,
+  onUpdate: (job: DownloadJob) => void,
+  onDone: () => void,
+  onError: (err: unknown) => void,
+): () => void {
+  return streamProgress(
+    `/api/jobs/${encodeURIComponent(jobId)}/stream`,
+    parseJob,
+    () => getJob(jobId),
+    onUpdate,
+    onDone,
+    onError,
+  );
+}
+
+export function streamTranscription(
+  transcriptionId: string,
+  onUpdate: (job: TranscriptionJob) => void,
+  onDone: () => void,
+  onError: (err: unknown) => void,
+): () => void {
+  return streamProgress(
+    `/api/transcriptions/${encodeURIComponent(transcriptionId)}/stream`,
+    parseTranscription,
+    () => getTranscription(transcriptionId),
+    onUpdate,
+    onDone,
+    onError,
+  );
 }
 
 export function getJob(jobId: string): Promise<DownloadJob> {
@@ -264,6 +364,27 @@ export function fetchCaptions(
     body: JSON.stringify({ lang, auto }),
     timeoutMs: 90_000,
   });
+}
+
+export function createTranscription(
+  mediaId: string,
+  language?: string | null,
+): Promise<TranscriptionJob> {
+  return request<TranscriptionJob>(
+    `/api/media/${encodeURIComponent(mediaId)}/transcribe`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ language: language || null }),
+      timeoutMs: 20_000,
+    },
+  );
+}
+
+export function getTranscription(transcriptionId: string): Promise<TranscriptionJob> {
+  return request<TranscriptionJob>(
+    `/api/transcriptions/${encodeURIComponent(transcriptionId)}`,
+    { timeoutMs: 12_000 },
+  );
 }
 
 export function formatBytes(bytes: number | null | undefined): string {

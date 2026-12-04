@@ -39,6 +39,7 @@ import { DownloadPanel, type DownloadTab } from './DownloadPanel';
 import { MediaDetails } from './MediaDetails';
 import { PlatformMark } from './PlatformMark';
 import { Toast, type ToastTone } from './Toast';
+import { TranscriptPanel } from './TranscriptPanel';
 
 interface Props {
   platform?: PlatformKey;
@@ -751,6 +752,7 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
             onDownload={handleDownload}
             onRetry={handleDownload}
           />
+          <TranscriptPanel media={media} />
           <MediaDetails media={media} />
         </div>
       )}

@@ -23,13 +23,18 @@ from .media_store import MediaStore
 from .models import (
     CaptionOut,
     CaptionRequest,
+    CaptionSegmentOut,
     DownloadRequest,
     ExtractRequest,
     FeedbackRequest,
     JobOut,
     MediaOut,
+    TranscribeRequest,
+    TranscriptionOut,
 )
 from .rate_limit import SlidingWindowLimiter, allow_request
+from .transcriber import WhisperTranscriber
+from .transcriptions import TranscriptionManager
 from .url_policy import validate_url
 
 logger = logging.getLogger("clipwell.api")
@@ -38,6 +43,7 @@ VERSION = "1.0.0"
 
 _JobId = Path(min_length=10, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
 _MediaId = Path(min_length=10, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
+_TranscriptionId = Path(min_length=10, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class BodyTooLarge(Exception):
@@ -130,6 +136,7 @@ router = APIRouter(prefix="/api")
 @router.get("/health")
 async def health(request: Request) -> dict[str, Any]:
     settings, _, _, service, _ = _state(request)
+    transcriber = getattr(request.app.state, "transcriber", None)
     return {
         "status": "ok" if service.available else "degraded",
         "service": settings.app_name,
@@ -140,6 +147,8 @@ async def health(request: Request) -> dict[str, Any]:
         "deno": getattr(service, "deno_available", False),
         "node": getattr(service, "node_available", False),
         "pot_provider": getattr(service, "pot_provider_configured", False),
+        "transcription": bool(transcriber and transcriber.available),
+        "whisper_model": transcriber.model_name if transcriber else None,
     }
 
 
@@ -187,16 +196,12 @@ async def job_status(request: Request, job_id: str = _JobId) -> JobOut:
     allow_request(limiter, request, settings, "status", settings.rate_status_per_minute)
     return jobs.get(job_id).to_out()
 
-@router.get("/jobs/{job_id}/stream")
-async def job_stream(request: Request, job_id: str = _JobId) -> StreamingResponse:
-    """Server-Sent Events stream of job progress (inspired by Autoclip v2).
-
-    Falls back gracefully: clients that cannot use EventSource keep polling
-    ``/api/jobs/{job_id}``. The stream ends when the job reaches a terminal
-    state.
-    """
-    settings, _, jobs, _, limiter = _state(request)
-    allow_request(limiter, request, settings, "status", settings.rate_status_per_minute)
+def _progress_stream(
+    request: Request,
+    load,
+    missing_code: str,
+) -> StreamingResponse:
+    """Server-Sent Events stream for any in-memory progress record."""
 
     async def event_generator():
         last_payload = None
@@ -206,11 +211,11 @@ async def job_stream(request: Request, job_id: str = _JobId) -> StreamingRespons
             if await request.is_disconnected():
                 break
             try:
-                job = jobs.get(job_id)
+                item = load()
             except AppError:
-                yield "event: error\ndata: {\"code\":\"job_not_found\"}\n\n"
+                yield f"event: error\ndata: {{\"code\":\"{missing_code}\"}}\n\n"
                 break
-            payload = job.to_out().model_dump_json(by_alias=True)
+            payload = item.to_out().model_dump_json(by_alias=True)
             if payload != last_payload:
                 last_payload = payload
                 last_sent = time.monotonic()
@@ -219,7 +224,7 @@ async def job_stream(request: Request, job_id: str = _JobId) -> StreamingRespons
                 # Keep proxies and browsers from closing an idle stream.
                 last_sent = time.monotonic()
                 yield ": keep-alive\n\n"
-            if job.status in {"ready", "error", "expired"}:
+            if item.status in {"ready", "error", "expired"}:
                 break
             await asyncio.sleep(0.5)
 
@@ -232,6 +237,17 @@ async def job_stream(request: Request, job_id: str = _JobId) -> StreamingRespons
             "Connection": "keep-alive",
         },
     )
+
+
+@router.get("/jobs/{job_id}/stream")
+async def job_stream(request: Request, job_id: str = _JobId) -> StreamingResponse:
+    """Server-Sent Events stream of download progress.
+
+    Clients that cannot use EventSource keep polling ``/api/jobs/{job_id}``.
+    """
+    settings, _, jobs, _, limiter = _state(request)
+    allow_request(limiter, request, settings, "status", settings.rate_status_per_minute)
+    return _progress_stream(request, lambda: jobs.get(job_id), "job_not_found")
 
 
 @router.get("/jobs/{job_id}/file")
@@ -294,6 +310,61 @@ async def media_captions(
         auto=payload.auto,
         text=result.text,
         srt=result.srt,
+        segments=[
+            CaptionSegmentOut(
+                start_seconds=cue.start_ms / 1000,
+                end_seconds=cue.end_ms / 1000,
+                text=cue.text,
+            )
+            for cue in result.cues
+        ],
+    )
+
+
+@router.post("/media/{media_id}/transcribe", response_model=TranscriptionOut)
+async def media_transcribe(
+    payload: TranscribeRequest,
+    request: Request,
+    media_id: str = _MediaId,
+) -> TranscriptionOut:
+    settings, store, _, _, limiter = _state(request)
+    allow_request(
+        limiter,
+        request,
+        settings,
+        "transcribe",
+        settings.rate_transcribe_per_minute,
+    )
+
+    record = store.get(media_id)
+    manager: TranscriptionManager = request.app.state.transcriptions
+    job = manager.create(record, payload.language)
+    return job.to_out()
+
+
+@router.get("/transcriptions/{transcription_id}", response_model=TranscriptionOut)
+async def transcription_status(
+    request: Request,
+    transcription_id: str = _TranscriptionId,
+) -> TranscriptionOut:
+    settings, _, _, _, limiter = _state(request)
+    allow_request(limiter, request, settings, "status", settings.rate_status_per_minute)
+    manager: TranscriptionManager = request.app.state.transcriptions
+    return manager.get(transcription_id).to_out()
+
+
+@router.get("/transcriptions/{transcription_id}/stream")
+async def transcription_stream(
+    request: Request,
+    transcription_id: str = _TranscriptionId,
+) -> StreamingResponse:
+    settings, _, _, _, limiter = _state(request)
+    allow_request(limiter, request, settings, "status", settings.rate_status_per_minute)
+    manager: TranscriptionManager = request.app.state.transcriptions
+    return _progress_stream(
+        request,
+        lambda: manager.get(transcription_id),
+        "transcription_not_found",
     )
 
 
@@ -371,19 +442,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         service = YtDlpService(settings)
         store = MediaStore(settings)
         jobs = JobManager(settings, service)
+        transcriber = WhisperTranscriber(settings)
+        transcriptions = TranscriptionManager(settings, service, transcriber)
 
         app.state.settings = settings
         app.state.service = service
         app.state.store = store
         app.state.jobs = jobs
+        app.state.transcriber = transcriber
+        app.state.transcriptions = transcriptions
         app.state.limiter = SlidingWindowLimiter()
 
         jobs.cleanup_orphans()
+        transcriptions.cleanup_orphans()
         logger.info(
-            "Clipwell API started (environment=%s, ytdlp=%s, ffmpeg=%s, temp=%s)",
+            "Clipwell API started (environment=%s, ytdlp=%s, ffmpeg=%s, transcription=%s, temp=%s)",
             settings.environment,
             service.available,
             service.ffmpeg_available,
+            transcriber.available,
             settings.temp_path,
         )
 
@@ -400,6 +477,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 try:
                     store.purge_expired()
                     jobs.purge_expired()
+                    transcriptions.purge_expired()
                 except Exception:
                     logger.exception("Temporary file cleanup failed")
 
@@ -411,6 +489,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             cleaner.cancel()
             await asyncio.gather(cleaner, return_exceptions=True)
             await jobs.shutdown()
+            await transcriptions.shutdown()
             logger.info("Clipwell API stopped")
 
     docs_enabled = settings.enable_docs

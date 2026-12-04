@@ -25,6 +25,7 @@ class SubtitleResult:
     text: str
     srt: str
     cue_count: int
+    cues: tuple[Cue, ...] = ()
 
 
 def _timestamp_to_ms(value: str) -> int | None:
@@ -129,4 +130,9 @@ def convert_subtitle(raw: str) -> SubtitleResult:
     cues = parse_cues(raw)
     if not cues:
         raise ValueError("No timed caption cues were found in the subtitle file.")
-    return SubtitleResult(text=to_text(cues), srt=to_srt(cues), cue_count=len(cues))
+    return SubtitleResult(
+        text=to_text(cues),
+        srt=to_srt(cues),
+        cue_count=len(cues),
+        cues=tuple(cues),
+    )

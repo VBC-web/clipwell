@@ -26,6 +26,7 @@ Live extraction from real platforms is inherently fragile. During development, Y
 - Video options derived from reported streams, marked with the best available quality.
 - Original audio and FFmpeg-generated MP3 options only when an audio-only stream exists.
 - Manual and auto-generated caption tracks, converted to SRT and plain text.
+- Local AI transcription (faster-whisper) with timestamped segments, SRT, VTT and TXT export. Works even when the platform exposes no captions; no paid API and no audio leaves the server.
 - Asynchronous download jobs with progress polling, concurrency limits, timeouts and automatic temp-file cleanup.
 - Rate limiting, body-size limits, file-size limits, no shell execution and client-safe error envelopes.
 - Dark/light theme, responsive navigation, accessible loading/error/success states.
@@ -195,12 +196,15 @@ All errors use:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/health` | Liveness plus yt-dlp/FFmpeg capability flags |
+| `GET` | `/api/health` | Liveness plus yt-dlp/FFmpeg/transcription capability flags |
 | `POST` | `/api/extract` | Validate a URL and return real metadata/options |
 | `POST` | `/api/download` | Start a job from `mediaId` + server-issued `optionId` |
 | `GET` | `/api/jobs/{jobId}` | Poll job status and progress |
 | `GET` | `/api/jobs/{jobId}/file` | Download the finished temporary file |
 | `POST` | `/api/media/{mediaId}/captions` | Fetch and convert one caption track |
+| `POST` | `/api/media/{mediaId}/transcribe` | Start a local Whisper transcription |
+| `GET` | `/api/transcriptions/{transcriptionId}` | Poll transcription progress and result |
+| `GET` | `/api/transcriptions/{transcriptionId}/stream` | SSE stream of transcription progress |
 
 The API does not accept arbitrary format selectors, output paths or yt-dlp arguments.
 
@@ -213,6 +217,7 @@ The backend suite covers:
 - URL normalization, allowlisting, SSRF attempts, platform mismatch, photo/profile rejection.
 - Honest format construction, size estimates, original-quality marking, FFmpeg-unavailable behavior.
 - VTT/SRT parsing, duplicate rolling-caption removal, SRT/text conversion.
+- Timestamp formatting and the transcription progress/result workflow with a fake Whisper model.
 - Full extract → download → poll → file flow with a fake yt-dlp executable.
 - MP3 flow, captions flow, expiry, rate limiting, body limits, security headers and error envelopes.
 
@@ -271,7 +276,23 @@ POT_PROVIDER_URL=http://127.0.0.1:4416
 YOUTUBE_PLAYER_CLIENT=web_safari
 ```
 
-The default `web_safari` client is the fastest one that still receives PO tokens. If it returns no playable formats, the backend retries once with `mweb,tv,web_safari` automatically, so normal links stay fast. Set `YOUTUBE_PLAYER_CLIENT` to an empty value to let yt-dlp choose its own client order. Check `/api/health` for `pot_provider`, `node` and `deno` flags.
+The default `web_safari` client is the fastest one that still receives PO tokens. If extraction or a download returns no playable formats, the backend retries once with `mweb,tv,web_safari` automatically, so normal links stay fast. Set `YOUTUBE_PLAYER_CLIENT` to an empty value to let yt-dlp choose its own client order. Check `/api/health` for `pot_provider`, `node`, `deno` and `transcription` flags.
+
+### Transcription
+
+Transcription uses `faster-whisper` on the server's CPU. The first request downloads the model from Hugging Face and caches it for later requests. No audio is sent to a third-party API.
+
+```dotenv
+TRANSCRIBE_ENABLED=true
+WHISPER_MODEL=base
+WHISPER_DEVICE=cpu
+WHISPER_COMPUTE_TYPE=int8
+WHISPER_CPU_THREADS=2
+MAX_CONCURRENT_TRANSCRIPTIONS=1
+MAX_PENDING_TRANSCRIPTIONS=4
+```
+
+`base` is the safe default for a 512 MB container. Set `WHISPER_MODEL=small` (or larger) for better word accuracy when more RAM is available; timestamps are segment-level and remain aligned to the source audio either way.
 
 ### Why one worker?
 

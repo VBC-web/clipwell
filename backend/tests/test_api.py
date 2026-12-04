@@ -22,6 +22,21 @@ def wait_for_job(client: TestClient, job_id: str, timeout: float = 15.0) -> dict
     raise AssertionError(f"Job did not finish in time: {last}")
 
 
+def wait_for_transcription(
+    client: TestClient, transcription_id: str, timeout: float = 15.0
+) -> dict:
+    deadline = time.time() + timeout
+    last: dict = {}
+    while time.time() < deadline:
+        response = client.get(f"/api/transcriptions/{transcription_id}")
+        assert response.status_code == 200, response.text
+        last = response.json()
+        if last["status"] in {"ready", "error", "expired"}:
+            return last
+        time.sleep(0.05)
+    raise AssertionError(f"Transcription did not finish in time: {last}")
+
+
 def test_health_reports_capabilities(base_settings) -> None:
     app = create_app(base_settings)
     with TestClient(app) as client:
@@ -279,3 +294,54 @@ def test_security_headers_and_validation_envelope(base_settings) -> None:
         invalid = client.post("/api/extract", json={"url": "not a url"})
         assert invalid.status_code == 422
         assert invalid.json()["error"]["code"] in {"invalid_url", "invalid_request"}
+
+
+def test_transcription_workflow(base_settings, monkeypatch) -> None:
+    from app.transcriber import TranscriptionResult, TranscriptSegment
+
+    monkeypatch.setattr(
+        "app.transcriber.WhisperTranscriber.available",
+        property(lambda self: True),
+    )
+
+    async def fake_transcribe(self, audio_path, language=None, on_progress=None):
+        if on_progress is not None:
+            on_progress(60)
+        return TranscriptionResult(
+            segments=(
+                TranscriptSegment(start=0.0, end=2.0, text="Hello from the test."),
+                TranscriptSegment(start=4.0, end=6.0, text="Second caption line."),
+            ),
+            language="en",
+            language_probability=0.98,
+            duration_seconds=6.0,
+            model="base",
+        )
+
+    monkeypatch.setattr(
+        "app.transcriber.WhisperTranscriber.transcribe",
+        fake_transcribe,
+    )
+
+    app = create_app(base_settings)
+    with TestClient(app) as client:
+        extracted = client.post("/api/extract", json={"url": YOUTUBE_URL}).json()
+        created = client.post(
+            f"/api/media/{extracted['mediaId']}/transcribe",
+            json={},
+        )
+        assert created.status_code == 200, created.text
+        payload = created.json()
+        assert payload["status"] in {"queued", "downloading", "transcribing"}
+
+        finished = wait_for_transcription(client, payload["transcriptionId"])
+        assert finished["status"] == "ready", finished
+        assert finished["progress"] == 100
+        assert [segment["text"] for segment in finished["segments"]] == [
+            "Hello from the test.",
+            "Second caption line.",
+        ]
+        assert finished["segments"][0]["startSeconds"] == 0.0
+        assert "00:00:04,000 --> 00:00:06,000" in finished["srt"]
+        assert "WEBVTT" in finished["vtt"]
+        assert "Hello from the test." in finished["text"]

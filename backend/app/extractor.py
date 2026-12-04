@@ -712,7 +712,7 @@ class YtDlpService:
 
         workdir.mkdir(parents=True, exist_ok=True, mode=0o700)
         template = str(workdir / "media.%(ext)s")
-        args = self._base_args() + self._platform_args(url, platform) + [
+        common_args = [
             "--newline",
             "--progress",
             "--no-part",
@@ -734,7 +734,7 @@ class YtDlpService:
                     status_code=503,
                 )
             if self.ffmpeg_available:
-                args.extend(["--merge-output-format", "mp4"])
+                common_args.extend(["--merge-output-format", "mp4"])
         elif plan.audio_format:
             if not self.ffmpeg_available:
                 raise AppError(
@@ -742,55 +742,73 @@ class YtDlpService:
                     "This server cannot convert audio because FFmpeg is missing.",
                     status_code=503,
                 )
-            args.extend(["-x", "--audio-format", plan.audio_format])
+            common_args.extend(["-x", "--audio-format", plan.audio_format])
             if plan.audio_quality:
-                args.extend(["--audio-quality", plan.audio_quality])
+                common_args.extend(["--audio-quality", plan.audio_quality])
 
-        args.append(url)
+        lowered = url.lower()
+        is_youtube = (
+            (platform is not None and platform.value == "youtube")
+            or "youtube.com" in lowered
+            or "youtu.be" in lowered
+        )
+        clients: list[str | None] = [None]
+        if is_youtube:
+            clients.append(_YOUTUBE_FALLBACK_CLIENTS)
 
-        try:
-            process = await asyncio.create_subprocess_exec(
-                *(self._command + args),
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                env=self._env(),
-                **self._popen_kwargs(),
+        last_error: AppError | None = None
+        for index, player_client in enumerate(clients):
+            args = (
+                self._base_args()
+                + self._platform_args(url, platform, player_client)
+                + common_args
+                + [url]
             )
-        except (FileNotFoundError, OSError):
-            logger.exception("Could not start yt-dlp download")
-            raise AppError(
-                "service_unavailable",
-                "The download service is unavailable. Try again later.",
-                status_code=503,
-            ) from None
 
-        async def consume() -> tuple[str, str]:
-            stderr_chunks: list[bytes] = []
-
-            async def read_stderr() -> None:
-                assert process.stderr is not None
-                while True:
-                    chunk = await process.stderr.read(8192)
-                    if not chunk:
-                        break
-                    if sum(len(item) for item in stderr_chunks) < 64_000:
-                        stderr_chunks.append(chunk)
-
-            stderr_task = asyncio.create_task(read_stderr())
-            assert process.stdout is not None
             try:
-                while True:
-                    line = await process.stdout.readline()
-                    if not line:
-                        break
-                    text = line.decode("utf-8", "replace")
-                    if on_stage is not None:
-                        if "[Merger]" in text or "[VideoConvertor]" in text:
-                            on_stage("merging", "Merging video and audio")
-                        elif "[ExtractAudio]" in text or "[FixupM3u8]" in text:
-                            on_stage("processing", "Converting the file")
-                    match = _PROGRESS_RE.search(text)
-                    if match:
+                process = await asyncio.create_subprocess_exec(
+                    *(self._command + args),
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                    env=self._env(),
+                    **self._popen_kwargs(),
+                )
+            except (FileNotFoundError, OSError):
+                logger.exception("Could not start yt-dlp download")
+                raise AppError(
+                    "service_unavailable",
+                    "The download service is unavailable. Try again later.",
+                    status_code=503,
+                ) from None
+
+            async def consume() -> tuple[int, str]:
+                stderr_chunks: list[bytes] = []
+
+                async def read_stderr() -> None:
+                    assert process.stderr is not None
+                    while True:
+                        chunk = await process.stderr.read(8192)
+                        if not chunk:
+                            break
+                        if sum(len(item) for item in stderr_chunks) < 64_000:
+                            stderr_chunks.append(chunk)
+
+                stderr_task = asyncio.create_task(read_stderr())
+                assert process.stdout is not None
+                try:
+                    while True:
+                        line = await process.stdout.readline()
+                        if not line:
+                            break
+                        text = line.decode("utf-8", "replace")
+                        if on_stage is not None:
+                            if "[Merger]" in text or "[VideoConvertor]" in text:
+                                on_stage("merging", "Merging video and audio")
+                            elif "[ExtractAudio]" in text or "[FixupM3u8]" in text:
+                                on_stage("processing", "Converting the file")
+                        match = _PROGRESS_RE.search(text)
+                        if not match:
+                            continue
                         try:
                             percent = max(0, min(100, int(float(match.group(1)))))
                         except ValueError:
@@ -807,26 +825,46 @@ class YtDlpService:
                             on_progress(percent, eta)
                         except Exception:  # Progress reporting must never break a download.
                             logger.exception("Progress callback failed")
-            finally:
-                await stderr_task
-            code = await process.wait()
-            return code, b"".join(stderr_chunks).decode("utf-8", "replace")
+                finally:
+                    await stderr_task
+                code = await process.wait()
+                return code, b"".join(stderr_chunks).decode("utf-8", "replace")
 
-        try:
-            return_code, stderr_text = await asyncio.wait_for(
-                consume(), timeout=self.settings.job_timeout_seconds
-            )
-        except asyncio.TimeoutError:
-            await self._terminate(process)
-            raise AppError(
-                "download_timeout",
-                "The download took too long and was stopped. Try a smaller format or try again later.",
-                status_code=504,
-            ) from None
+            try:
+                return_code, stderr_text = await asyncio.wait_for(
+                    consume(), timeout=self.settings.job_timeout_seconds
+                )
+            except asyncio.TimeoutError:
+                await self._terminate(process)
+                raise AppError(
+                    "download_timeout",
+                    "The download took too long and was stopped. Try a smaller format or try again later.",
+                    status_code=504,
+                ) from None
 
-        if return_code != 0:
+            if return_code == 0:
+                break
+
             logger.warning("yt-dlp download failed: %s", stderr_text[-3000:])
-            raise _classify_error(stderr_text)
+            error = _classify_error(stderr_text)
+            if (
+                index == 0
+                and len(clients) > 1
+                and error.code in _YOUTUBE_RETRY_CODES
+            ):
+                last_error = error
+                for leftover in workdir.iterdir():
+                    if leftover.is_file():
+                        leftover.unlink(missing_ok=True)
+                logger.info(
+                    "YouTube fast client failed during download (%s); retrying with fallback clients",
+                    error.code,
+                )
+                continue
+            raise error
+        else:
+            assert last_error is not None
+            raise last_error
 
         candidates = [
             path
@@ -857,6 +895,176 @@ class YtDlpService:
                 f"The finished file is larger than the {self.settings.max_file_size_mb} MB limit.",
                 status_code=413,
             )
+        return resolved
+
+    async def download_audio(
+        self,
+        url: str,
+        platform: Platform | None,
+        workdir: Path,
+        on_progress: Callable[[int, int | None], None] | None = None,
+        timeout: int | None = None,
+    ) -> Path:
+        """Download the best audio stream for speech-to-text.
+
+        Unlike ``download`` this never post-processes or converts the file;
+        Whisper decodes the container directly, which keeps transcription fast.
+        """
+
+        if self._command is None:
+            raise AppError(
+                "service_unavailable",
+                "The transcription service is not configured. The site operator needs to install yt-dlp.",
+                status_code=503,
+            )
+
+        workdir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        common_args = [
+            "--newline",
+            "--progress",
+            "--no-part",
+            "--restrict-filenames",
+            "--max-filesize",
+            str(min(self.settings.max_file_size_bytes, 512 * 1024 * 1024)),
+            "-f",
+            "bestaudio/best",
+            "-o",
+            str(workdir / "audio.%(ext)s"),
+        ]
+
+        lowered = url.lower()
+        is_youtube = (
+            (platform is not None and platform.value == "youtube")
+            or "youtube.com" in lowered
+            or "youtu.be" in lowered
+        )
+        clients: list[str | None] = [None]
+        if is_youtube:
+            clients.append(_YOUTUBE_FALLBACK_CLIENTS)
+
+        last_error: AppError | None = None
+        for index, player_client in enumerate(clients):
+            args = (
+                self._base_args()
+                + self._platform_args(url, platform, player_client)
+                + common_args
+                + [url]
+            )
+
+            try:
+                process = await asyncio.create_subprocess_exec(
+                    *(self._command + args),
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                    env=self._env(),
+                    **self._popen_kwargs(),
+                )
+            except (FileNotFoundError, OSError):
+                logger.exception("Could not start yt-dlp audio download")
+                raise AppError(
+                    "service_unavailable",
+                    "The transcription service is unavailable. Try again later.",
+                    status_code=503,
+                ) from None
+
+            async def consume() -> tuple[int, str]:
+                stderr_chunks: list[bytes] = []
+
+                async def read_stderr() -> None:
+                    assert process.stderr is not None
+                    while True:
+                        chunk = await process.stderr.read(8192)
+                        if not chunk:
+                            break
+                        if sum(len(item) for item in stderr_chunks) < 64_000:
+                            stderr_chunks.append(chunk)
+
+                stderr_task = asyncio.create_task(read_stderr())
+                assert process.stdout is not None
+                try:
+                    while True:
+                        line = await process.stdout.readline()
+                        if not line:
+                            break
+                        text = line.decode("utf-8", "replace")
+                        match = _PROGRESS_RE.search(text)
+                        if not match or on_progress is None:
+                            continue
+                        try:
+                            percent = max(0, min(100, int(float(match.group(1)))))
+                        except ValueError:
+                            continue
+                        eta = None
+                        eta_match = re.search(r"ETA\s+(\d{1,2}):(\d{2})(?::(\d{2}))?", text)
+                        if eta_match:
+                            parts = [int(x) for x in eta_match.groups() if x is not None]
+                            if len(parts) == 2:
+                                eta = parts[0] * 60 + parts[1]
+                            elif len(parts) == 3:
+                                eta = parts[0] * 3600 + parts[1] * 60 + parts[2]
+                        try:
+                            on_progress(percent, eta)
+                        except Exception:
+                            logger.exception("Audio progress callback failed")
+                finally:
+                    await stderr_task
+                code = await process.wait()
+                return code, b"".join(stderr_chunks).decode("utf-8", "replace")
+
+            try:
+                return_code, stderr_text = await asyncio.wait_for(
+                    consume(), timeout=timeout or self.settings.transcribe_timeout_seconds
+                )
+            except asyncio.TimeoutError:
+                await self._terminate(process)
+                raise AppError(
+                    "transcribe_timeout",
+                    "Preparing the audio took too long. Try a shorter video.",
+                    status_code=504,
+                ) from None
+
+            if return_code == 0:
+                break
+
+            logger.warning("yt-dlp audio download failed: %s", stderr_text[-3000:])
+            error = _classify_error(stderr_text)
+            if (
+                index == 0
+                and len(clients) > 1
+                and error.code in _YOUTUBE_RETRY_CODES
+            ):
+                last_error = error
+                for leftover in workdir.iterdir():
+                    if leftover.is_file():
+                        leftover.unlink(missing_ok=True)
+                logger.info(
+                    "YouTube fast client failed during audio download (%s); retrying with fallback clients",
+                    error.code,
+                )
+                continue
+            raise error
+        else:
+            assert last_error is not None
+            raise last_error
+
+        candidates = [
+            path
+            for path in workdir.iterdir()
+            if path.is_file() and not path.name.endswith((".part", ".ytdl", ".temp"))
+        ]
+        if not candidates:
+            raise AppError(
+                "transcribe_failed",
+                "The platform finished without producing an audio track. Try another link.",
+                status_code=502,
+            )
+
+        target = max(candidates, key=lambda path: path.stat().st_size)
+        resolved = target.resolve()
+        if not resolved.is_relative_to(workdir.resolve()):
+            raise AppError("transcribe_failed", "The prepared audio failed a safety check.", 500)
+        if resolved.stat().st_size <= 0:
+            raise AppError("transcribe_failed", "The prepared audio was empty. Try again.", 502)
         return resolved
 
     async def fetch_subtitle(

@@ -9,6 +9,7 @@ from pydantic.alias_generators import to_camel
 from .url_policy import Platform
 
 JobStatus = Literal["queued", "downloading", "trimming", "merging", "processing", "ready", "error", "expired"]
+TranscriptionStatus = Literal["queued", "downloading", "transcribing", "ready", "error", "expired"]
 
 
 class ApiModel(BaseModel):
@@ -37,6 +38,15 @@ class DownloadRequest(StrictRequest):
 class CaptionRequest(StrictRequest):
     lang: str = Field(min_length=1, max_length=35, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
     auto: bool = False
+
+
+class TranscribeRequest(StrictRequest):
+    language: str | None = Field(
+        default=None,
+        min_length=2,
+        max_length=8,
+        pattern=r"^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$",
+    )
 
 
 class FeedbackRequest(StrictRequest):
@@ -102,9 +112,41 @@ class JobOut(ApiModel):
     expires_at: datetime | None = None
 
 
+class CaptionSegmentOut(ApiModel):
+    start_seconds: float
+    end_seconds: float
+    text: str
+
+
 class CaptionOut(ApiModel):
     lang: str
     label: str
     auto: bool
     text: str
     srt: str
+    segments: list[CaptionSegmentOut] = Field(default_factory=list)
+
+
+class TranscriptSegmentOut(ApiModel):
+    start_seconds: float
+    end_seconds: float
+    text: str
+
+
+class TranscriptionOut(ApiModel):
+    transcription_id: str
+    status: TranscriptionStatus
+    progress: int = Field(ge=0, le=100)
+    stage: str = ""
+    message: str | None = None
+    error: str | None = None
+    eta_seconds: int | None = None
+    model: str | None = None
+    language: str | None = None
+    language_probability: float | None = None
+    duration_seconds: float | None = None
+    segments: list[TranscriptSegmentOut] = Field(default_factory=list)
+    text: str = ""
+    srt: str = ""
+    vtt: str = ""
+    expires_at: datetime | None = None
