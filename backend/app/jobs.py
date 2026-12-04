@@ -44,6 +44,8 @@ class Job:
     source_url: str
     platform: Platform
     plan: OptionPlan
+    player_client: str | None = None
+    info_json: str | None = None
     status: JobStatus = "queued"
     progress: int = 0
     stage: str = "Waiting for a download slot"
@@ -173,6 +175,8 @@ class JobManager:
             source_url=media.source_url,
             platform=media.platform,
             plan=plan,
+            player_client=media.player_client,
+            info_json=media.info_json,
             start_time=start_time,
             end_time=end_time,
             trim_mode=trim_mode,
@@ -216,6 +220,8 @@ class JobManager:
                     report,
                     report_stage,
                     job.platform,
+                    player_client=job.player_client,
+                    info_json=job.info_json,
                 )
 
                 # Trim segment if requested (TrimTube pattern: FFmpeg -c copy,

@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from app.extractor import _YOUTUBE_FALLBACK_CLIENTS, YtDlpService, _classify_error
+from app.formats import OptionPlan
 from app.url_policy import Platform
 
 
@@ -119,4 +120,90 @@ def test_youtube_audio_download_retries_with_fallback_client(
 
     assert result.name == "audio.webm"
     assert result.read_bytes() == b"audio-bytes"
+
+
+def test_youtube_download_reuses_extraction_client(tmp_path, base_settings) -> None:
+    script = tmp_path / "client_ytdlp.py"
+    script.write_text(
+        "import sys\n"
+        "from pathlib import Path\n"
+        "args = sys.argv[1:]\n"
+        "if 'youtube:player_client=web_safari' in args:\n"
+        "    print('ERROR: [youtube] abc: Sign in to confirm you are not a bot', file=sys.stderr)\n"
+        "    raise SystemExit(1)\n"
+        "target = Path(args[args.index('-o') + 1].replace('%(ext)s', 'mp4'))\n"
+        "target.parent.mkdir(parents=True, exist_ok=True)\n"
+        "target.write_bytes(b'video-bytes')\n"
+        "print('[download] 100.0% of 1.00KiB')\n"
+        "raise SystemExit(0)\n",
+        encoding="utf-8",
+    )
+    settings = base_settings.model_copy(update={"ytdlp_path": str(script)})
+    service = YtDlpService(settings)
+    plan = OptionPlan(
+        id="v360",
+        kind="video",
+        label="360p",
+        ext="mp4",
+        selector="best[height<=360]",
+    )
+
+    result = asyncio.run(
+        service.download(
+            "https://www.youtube.com/watch?v=abcdefghijk",
+            plan,
+            tmp_path / "video-work",
+            lambda percent, eta=None: None,
+            platform=Platform.YOUTUBE,
+            player_client=_YOUTUBE_FALLBACK_CLIENTS,
+        )
+    )
+
+    assert result.name == "media.mp4"
+    assert result.read_bytes() == b"video-bytes"
+
+
+def test_youtube_download_uses_cached_info(tmp_path, base_settings) -> None:
+    script = tmp_path / "info_ytdlp.py"
+    script.write_text(
+        "import sys\n"
+        "from pathlib import Path\n"
+        "args = sys.argv[1:]\n"
+        "if '--load-info-json' not in args:\n"
+        "    print('ERROR: expected cached info', file=sys.stderr)\n"
+        "    raise SystemExit(1)\n"
+        "if any(arg.startswith('https://') for arg in args):\n"
+        "    print('ERROR: unexpected live URL', file=sys.stderr)\n"
+        "    raise SystemExit(1)\n"
+        "target = Path(args[args.index('-o') + 1].replace('%(ext)s', 'mp4'))\n"
+        "target.parent.mkdir(parents=True, exist_ok=True)\n"
+        "target.write_bytes(b'cached-video')\n"
+        "print('[download] 100.0% of 1.00KiB')\n"
+        "raise SystemExit(0)\n",
+        encoding="utf-8",
+    )
+    settings = base_settings.model_copy(update={"ytdlp_path": str(script)})
+    service = YtDlpService(settings)
+    plan = OptionPlan(
+        id="v360",
+        kind="video",
+        label="360p",
+        ext="mp4",
+        selector="best[height<=360]",
+    )
+
+    result = asyncio.run(
+        service.download(
+            "https://www.youtube.com/watch?v=abcdefghijk",
+            plan,
+            tmp_path / "cached-work",
+            lambda percent, eta=None: None,
+            platform=Platform.YOUTUBE,
+            info_json='{"_type":"video","id":"abc","formats":[]}',
+        )
+    )
+
+    assert result.name == "media.mp4"
+    assert result.read_bytes() == b"cached-video"
+    assert not (tmp_path / "cached-work" / "source.info.json").exists()
 

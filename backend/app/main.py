@@ -181,6 +181,8 @@ async def extract(payload: ExtractRequest, request: Request) -> MediaOut:
         is_live=extraction.is_live,
         options=extraction.options,
         captions=extraction.captions,
+        player_client=extraction.player_client,
+        info_json=extraction.info_json,
     )
     return record.to_out()
 

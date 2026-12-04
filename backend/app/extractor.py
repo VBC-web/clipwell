@@ -142,6 +142,37 @@ class Extraction:
     is_live: bool
     options: list[OptionPlan]
     captions: list[CaptionTrackOut]
+    player_client: str | None = None
+    info_json: str | None = None
+
+
+_DOWNLOAD_INFO_KEYS = (
+    "_type",
+    "id",
+    "title",
+    "webpage_url",
+    "original_url",
+    "extractor",
+    "extractor_key",
+    "duration",
+    "url",
+    "ext",
+)
+
+
+def _slim_download_info(info: dict[str, Any]) -> dict[str, Any]:
+    """Keep only the fields yt-dlp needs to download from cached info.
+
+    The full dump can exceed half a megabyte (comments, thumbnails, subtitle
+    manifests). Formats and the basic identity fields are enough for
+    `--load-info-json`, which skips a second extraction on download.
+    """
+
+    slim = {key: info[key] for key in _DOWNLOAD_INFO_KEYS if key in info}
+    formats = info.get("formats")
+    if isinstance(formats, list):
+        slim["formats"] = formats
+    return slim
 
 
 def _as_int(value: Any) -> int | None:
@@ -415,7 +446,11 @@ class YtDlpService:
             "--no-playlist",
             "--no-mtime",
             "--concurrent-fragments",
-            "8",
+            str(max(1, self.settings.download_fragments)),
+            "--http-chunk-size",
+            self.settings.http_chunk_size,
+            "--buffer-size",
+            self.settings.download_buffer_size,
             "--socket-timeout",
             str(self.settings.socket_timeout_seconds),
         ]
@@ -466,16 +501,12 @@ class YtDlpService:
             players = (player_client or self.settings.youtube_player_client or "").strip()
             if players:
                 args.extend(["--extractor-args", f"youtube:player_client={players}"])
-            # Speed: fetch fragments in parallel for DASH/HLS streams.
-            args.extend(["--concurrent-fragments", "8"])
         elif is_tiktok:
             args.extend(["--extractor-args", f"tiktok:api_hostname={self.settings.tiktok_api_hostname}"])
             args.extend(["--user-agent", "TikTok 26.2.0 (iPhone; iOS 17.4; Scale/3.00)"])
             args.extend(["--add-headers", "Referer: https://www.tiktok.com/"])
         elif is_twitter:
             args.extend(["--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"])
-        elif is_kick:
-            args.extend(["--concurrent-fragments", "8"])
         return args
 
     def _env(self) -> dict[str, str]:
@@ -616,6 +647,7 @@ class YtDlpService:
             logger.debug("extract cache hit: %s", _key)
             return _cached[1]
         used_youtube_fallback = False
+        youtube_client: str | None = None
         if platform == Platform.TIKTOK:
             # Keep TikTok on the same yt-dlp extraction path as every platform.
             # Retry with an alternate API host only when the first attempt times out.
@@ -647,6 +679,7 @@ class YtDlpService:
                     player_client=_YOUTUBE_FALLBACK_CLIENTS,
                 )
                 used_youtube_fallback = True
+                youtube_client = _YOUTUBE_FALLBACK_CLIENTS
         else:
             info = await self._run_json(url, platform)
 
@@ -671,6 +704,7 @@ class YtDlpService:
             else:
                 if _has_playable_formats(fallback_info):
                     info = fallback_info
+                    youtube_client = _YOUTUBE_FALLBACK_CLIENTS
 
         if _is_live(info):
             raise AppError(
@@ -723,6 +757,17 @@ class YtDlpService:
         )
         captions = _caption_tracks(info)
 
+        cached_info: str | None = None
+        if platform == Platform.YOUTUBE:
+            try:
+                cached_info = json.dumps(
+                    _slim_download_info(info),
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+            except (TypeError, ValueError):
+                logger.warning("Could not cache download info for %s", url)
+
         _result = Extraction(
             platform=platform,
             source_url=url,
@@ -734,6 +779,8 @@ class YtDlpService:
             duration_seconds=duration,
             options=options,
             captions=captions,
+            player_client=youtube_client,
+            info_json=cached_info,
         )
         now = _t.monotonic()
         # Drop stale entries so the in-process cache cannot grow without bound
@@ -755,6 +802,8 @@ class YtDlpService:
         on_progress: Callable[[int, int | None], None],
         on_stage: Callable[[str, str], None] | None = None,
         platform: Platform | None = None,
+        player_client: str | None = None,
+        info_json: str | None = None,
     ) -> Path:
         if self._command is None:
             raise AppError(
@@ -805,17 +854,49 @@ class YtDlpService:
             or "youtube.com" in lowered
             or "youtu.be" in lowered
         )
+
+        # Reusing the extraction result skips a second metadata fetch. The slim
+        # info file only lives in the job's private work directory.
+        info_path: Path | None = None
+        if is_youtube and info_json:
+            try:
+                info_path = workdir / "source.info.json"
+                info_path.write_text(info_json, encoding="utf-8")
+                info_path.chmod(0o600)
+            except OSError:
+                logger.warning("Could not write cached media info; extracting live instead")
+                info_path = None
+
         clients: list[str | None] = [None]
-        if is_youtube:
-            clients.append(_YOUTUBE_FALLBACK_CLIENTS)
+        if info_path is not None:
+            clients = [None]
+        elif is_youtube:
+            if player_client:
+                # Reuse the client that succeeded during extraction so a video
+                # does not pay for the fast client failing a second time.
+                clients = [player_client]
+                if player_client != _YOUTUBE_FALLBACK_CLIENTS:
+                    clients.append(_YOUTUBE_FALLBACK_CLIENTS)
+            else:
+                clients.append(_YOUTUBE_FALLBACK_CLIENTS)
 
         last_error: AppError | None = None
-        for index, player_client in enumerate(clients):
+        for index, client in enumerate(clients):
+            platform_args = (
+                []
+                if info_path is not None
+                else self._platform_args(url, platform, client)
+            )
+            source_args = (
+                ["--load-info-json", str(info_path)]
+                if info_path is not None
+                else [url]
+            )
             args = (
                 self._base_args()
-                + self._platform_args(url, platform, player_client)
+                + platform_args
                 + common_args
-                + [url]
+                + source_args
             )
 
             try:
@@ -922,8 +1003,12 @@ class YtDlpService:
         candidates = [
             path
             for path in workdir.iterdir()
-            if path.is_file() and not path.name.endswith((".part", ".ytdl", ".temp"))
+            if path.is_file()
+            and not path.name.endswith((".part", ".ytdl", ".temp"))
+            and path.suffix.lower() != ".json"
         ]
+        if info_path is not None:
+            info_path.unlink(missing_ok=True)
         if not candidates:
             raise AppError(
                 "download_failed",

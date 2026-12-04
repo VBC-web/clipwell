@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     transcribe_timeout_seconds: int = 1800
     transcribe_max_duration_seconds: int = 7200
     socket_timeout_seconds: int = 20
+    # Download tuning. More fragments raise throughput on segmented YouTube
+    # streams; 16 is a safe default that avoids aggressive throttling.
+    download_fragments: int = 16
+    http_chunk_size: str = "10M"
+    download_buffer_size: str = "1M"
     max_duration_seconds: int = 14_400
     max_file_size_mb: int = 2000
     media_ttl_seconds: int = 1200

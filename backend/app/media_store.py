@@ -24,6 +24,8 @@ class MediaRecord:
     is_live: bool
     options: dict[str, OptionPlan]
     captions: list[CaptionTrackOut] = field(default_factory=list)
+    player_client: str | None = None
+    info_json: str | None = None
     caption_keys: frozenset[tuple[str, bool]] = frozenset()
     created_at: float = field(default_factory=time.monotonic)
     expires_at: float = 0.0
@@ -99,6 +101,8 @@ class MediaStore:
         is_live: bool,
         options: list[OptionPlan],
         captions: list[CaptionTrackOut],
+        player_client: str | None = None,
+        info_json: str | None = None,
     ) -> MediaRecord:
         self.purge_expired()
         self._make_room()
@@ -115,6 +119,8 @@ class MediaStore:
             is_live=is_live,
             options={option.id: option for option in options},
             captions=list(captions),
+            player_client=player_client,
+            info_json=info_json,
             caption_keys=frozenset((track.lang, track.auto) for track in captions),
             expires_at=time.monotonic() + self.settings.media_ttl_seconds,
         )

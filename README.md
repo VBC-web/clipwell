@@ -297,6 +297,18 @@ TOKEN_TTL_MINUTES=5
 
 The default `web_safari` client is the fastest one that still receives PO tokens. If extraction or a download returns no playable formats, the backend retries once with `mweb,tv,web_safari` automatically, so normal links stay fast. Set `YOUTUBE_PLAYER_CLIENT` to an empty value to let yt-dlp choose its own client order. Check `/api/health` for `pot_provider`, `node`, `deno` and `transcription` flags, and `/health/pot` (or `/api/health/pot`) for the provider liveness check.
 
+### Download speed
+
+Downloads fetch segmented streams in parallel and reuse the extraction result instead of fetching metadata twice:
+
+```dotenv
+DOWNLOAD_FRAGMENTS=16
+HTTP_CHUNK_SIZE=10M
+DOWNLOAD_BUFFER_SIZE=1M
+```
+
+`DOWNLOAD_FRAGMENTS=16` is a safe default. Raising it further can trigger platform throttling; lowering it helps on very small containers or unreliable networks. The backend writes the extracted format information to the job's private temp directory and passes it to yt-dlp with `--load-info-json`, so clicking download starts transferring bytes immediately.
+
 ### Transcription
 
 Transcription uses `faster-whisper` on the server's CPU. The first request downloads the model from Hugging Face and caches it for later requests. No audio is sent to a third-party API.
