@@ -26,7 +26,6 @@ class Settings(BaseSettings):
     ytdlp_path: str | None = None
     ffmpeg_location: str | None = None
     temp_dir: str | None = None
-    cookies_file: str | None = None
     pot_provider_url: str | None = "http://127.0.0.1:4416"
     # Player clients that cooperate with PO tokens. Override with an empty value
     # to let yt-dlp pick its own default client order.

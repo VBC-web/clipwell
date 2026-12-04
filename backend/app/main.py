@@ -152,6 +152,16 @@ async def health(request: Request) -> dict[str, Any]:
     }
 
 
+@router.get("/health/pot")
+async def health_pot(request: Request) -> JSONResponse:
+    _, _, _, service, _ = _state(request)
+    result = await service.check_pot_provider()
+    return JSONResponse(
+        result,
+        status_code=200 if result.get("status") == "ok" else 503,
+    )
+
+
 @router.post("/extract", response_model=MediaOut)
 async def extract(payload: ExtractRequest, request: Request) -> MediaOut:
     settings, store, _, service, limiter = _state(request)
@@ -521,6 +531,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(Exception, _unexpected_error_handler)
 
     app.include_router(router)
+    # Convenience alias for infrastructure checks that do not use the /api prefix.
+    app.add_api_route(
+        "/health/pot",
+        health_pot,
+        methods=["GET"],
+        include_in_schema=False,
+    )
 
     @app.get("/")
     async def root() -> dict[str, Any]:

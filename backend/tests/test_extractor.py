@@ -3,8 +3,44 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from app.extractor import _YOUTUBE_FALLBACK_CLIENTS, YtDlpService
+import pytest
+
+from app.extractor import _YOUTUBE_FALLBACK_CLIENTS, YtDlpService, _classify_error
 from app.url_policy import Platform
+
+
+@pytest.mark.parametrize(
+    ("stderr", "expected_code"),
+    [
+        (
+            "ERROR: [youtube] abc: Sign in to confirm you're not a bot. Use --cookies-from-browser",
+            "platform_blocked",
+        ),
+        (
+            "ERROR: [youtube] abc: PoTokenProviderError: bgutil provider rejected request",
+            "platform_blocked",
+        ),
+        (
+            "ERROR: [youtube] abc: Video unavailable. This video is private",
+            "private_media",
+        ),
+        (
+            "ERROR: [youtube] abc: Sign in to confirm your age. This video may be inappropriate for some users.",
+            "restricted_media",
+        ),
+        (
+            "ERROR: [youtube] abc: Requested format is not available",
+            "unsupported_media",
+        ),
+    ],
+)
+def test_ytdlp_errors_map_to_client_safe_messages(stderr: str, expected_code: str) -> None:
+    error = _classify_error(stderr)
+    assert error.code == expected_code
+    # Raw yt-dlp output must never reach the client.
+    assert "ERROR" not in error.message
+    assert "--cookies" not in error.message
+    assert "PoTokenProviderError" not in error.message
 
 
 def test_tiktok_extraction_uses_ytdlp(monkeypatch, base_settings, media_info: dict[str, Any]) -> None:
@@ -33,15 +69,22 @@ def test_youtube_uses_po_token_provider_and_client_order(base_settings) -> None:
     service = YtDlpService(base_settings)
 
     base_args = service._base_args()
-    assert "--extractor-args" in base_args
-    assert "youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416" in base_args
+    assert "--extractor-args" not in base_args
 
     platform_args = service._platform_args(
         "https://www.youtube.com/watch?v=abcdefghijk", Platform.YOUTUBE
     )
+    assert "--extractor-args" in platform_args
+    assert "youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416" in platform_args
     # The default client is the fast one; broader clients are only used as a fallback.
     assert "youtube:player_client=web_safari" in platform_args
     assert _YOUTUBE_FALLBACK_CLIENTS == "mweb,tv,web_safari"
+
+    # Other platforms must not receive YouTube-only extractor arguments.
+    tiktok_args = service._platform_args(
+        "https://www.tiktok.com/@creator/video/123456789", Platform.TIKTOK
+    )
+    assert not any("youtubepot" in arg for arg in tiktok_args)
 
 
 def test_youtube_audio_download_retries_with_fallback_client(

@@ -141,8 +141,13 @@ export class SessionManager {
     youtubeSessionDataCaches) {
         this.youtubeSessionDataCaches = youtubeSessionDataCaches;
         this.logger = new Logger(shouldLog);
-        this.TOKEN_TTL_HOURS = process.env.TOKEN_TTL
-            ? parseInt(process.env.TOKEN_TTL)
+        const tokenTtlHours = process.env.TOKEN_TTL_MINUTES
+            ? parseFloat(process.env.TOKEN_TTL_MINUTES) / 60
+            : process.env.TOKEN_TTL
+                ? parseFloat(process.env.TOKEN_TTL)
+                : 6;
+        this.TOKEN_TTL_HOURS = Number.isFinite(tokenTtlHours) && tokenTtlHours > 0
+            ? tokenTtlHours
             : 6;
         if (!SessionManager.hasDom) {
             const dom = new JSDOM('<!DOCTYPE html><html lang="en"><head><title></title></head><body></body></html>', {

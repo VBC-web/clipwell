@@ -265,18 +265,37 @@ To expose the API on a different origin instead of same-origin proxying, set `PU
 
 ### YouTube PO tokens
 
-The backend image bundles the [bgutil PO-token provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider) and `entrypoint.sh` starts it on `127.0.0.1:4416` before Uvicorn. No second container, private-network hostname or public endpoint is required.
+The backend uses the [bgutil PO-token provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider) to obtain a proof-of-origin token and VisitorData without cookies or accounts. There are two supported ways to run it:
 
-A proof-of-origin token makes datacenter traffic look more like a real browser session, but it does not bypass IP-based login walls. If YouTube still returns a bot check, the remaining fix is to supply a cookie file (see `COOKIES_FILE`); the application never asks end users for accounts.
+- **Docker Compose:** the `pot-provider` service in `docker-compose.yml` runs the provider in its own container with `restart: unless-stopped` and a healthcheck. The backend talks to it at `http://pot-provider:4416`.
+- **Single container or local dev:** the backend image bundles the provider and `entrypoint.sh` starts it on `127.0.0.1:4416` before Uvicorn. For a non-Docker local run, start it yourself:
+
+```bash
+# From the repository root, with Node.js 22 installed
+cd backend/vendor/bgutil
+npm ci --omit=dev
+TOKEN_TTL_MINUTES=5 node build/main.js --host 127.0.0.1 --port 4416
+```
+
+On Windows PowerShell, prefix the environment variable instead:
+
+```powershell
+cd backend\vendor\bgutil
+npm ci --omit=dev
+$env:TOKEN_TTL_MINUTES="5"; node build/main.js --host 127.0.0.1 --port 4416
+```
+
+Tokens and VisitorData are cached by the provider for five minutes, so ordinary browsing does not mint a new token for every request. A proof-of-origin token makes datacenter traffic look more like a real browser session, but it does not bypass IP-based login walls. Clipwell does not attach cookies, accounts or sessions; if YouTube still returns a bot check after the token provider is healthy, the link cannot be read from this server.
 
 Relevant settings:
 
 ```dotenv
 POT_PROVIDER_URL=http://127.0.0.1:4416
 YOUTUBE_PLAYER_CLIENT=web_safari
+TOKEN_TTL_MINUTES=5
 ```
 
-The default `web_safari` client is the fastest one that still receives PO tokens. If extraction or a download returns no playable formats, the backend retries once with `mweb,tv,web_safari` automatically, so normal links stay fast. Set `YOUTUBE_PLAYER_CLIENT` to an empty value to let yt-dlp choose its own client order. Check `/api/health` for `pot_provider`, `node`, `deno` and `transcription` flags.
+The default `web_safari` client is the fastest one that still receives PO tokens. If extraction or a download returns no playable formats, the backend retries once with `mweb,tv,web_safari` automatically, so normal links stay fast. Set `YOUTUBE_PLAYER_CLIENT` to an empty value to let yt-dlp choose its own client order. Check `/api/health` for `pot_provider`, `node`, `deno` and `transcription` flags, and `/health/pot` (or `/api/health/pot`) for the provider liveness check.
 
 ### Transcription
 

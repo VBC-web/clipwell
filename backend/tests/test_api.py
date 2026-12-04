@@ -48,6 +48,40 @@ def test_health_reports_capabilities(base_settings) -> None:
         assert payload["ffmpeg"] is True
 
 
+def test_pot_health_endpoint_reports_ok(base_settings, monkeypatch) -> None:
+    async def fake_check(self, timeout: float = 3.0):
+        return {"status": "ok", "provider": "http://pot-provider:4416", "version": "2.0.2"}
+
+    monkeypatch.setattr(
+        "app.extractor.YtDlpService.check_pot_provider",
+        fake_check,
+    )
+
+    app = create_app(base_settings)
+    with TestClient(app) as client:
+        for path in ("/api/health/pot", "/health/pot"):
+            response = client.get(path)
+            assert response.status_code == 200, response.text
+            assert response.json()["status"] == "ok"
+
+
+def test_pot_health_endpoint_reports_failure(base_settings, monkeypatch) -> None:
+    async def fake_check(self, timeout: float = 3.0):
+        return {"status": "fail", "reason": "URLError", "provider": "http://pot-provider:4416"}
+
+    monkeypatch.setattr(
+        "app.extractor.YtDlpService.check_pot_provider",
+        fake_check,
+    )
+
+    app = create_app(base_settings)
+    with TestClient(app) as client:
+        response = client.get("/api/health/pot")
+        assert response.status_code == 503
+        assert response.json()["status"] == "fail"
+        assert response.json()["provider"] == "http://pot-provider:4416"
+
+
 def test_extract_reports_only_reported_formats(base_settings) -> None:
     app = create_app(base_settings)
     with TestClient(app) as client:

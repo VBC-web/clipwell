@@ -3,6 +3,7 @@ set -eu
 
 POT_PORT="${POT_PORT:-4416}"
 POT_PROVIDER_URL_INTERNAL="http://127.0.0.1:${POT_PORT}"
+export TOKEN_TTL_MINUTES="${TOKEN_TTL_MINUTES:-5}"
 
 if [ "${POT_PROVIDER_AUTOSTART:-1}" = "1" ] && [ -f /opt/bgutil/build/main.js ]; then
   (

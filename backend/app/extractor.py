@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import time
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -44,7 +45,20 @@ _MEDIA_EXT_RE = re.compile(r"^[a-z0-9]{1,6}$")
 
 _ERROR_RULES: list[tuple[re.Pattern[str], str, str, int]] = [
     (
-        re.compile(r"sign in to confirm|not a bot|confirm your age|cookies", re.I),
+        re.compile(
+            r"confirm your age|sign in to confirm your age|age[- ]?restrict|age[- ]?gated|"
+            r"inappropriate for some users",
+            re.I,
+        ),
+        "restricted_media",
+        "This video is age-restricted and can't be downloaded without sign-in.",
+        422,
+    ),
+    (
+        re.compile(
+            r"sign in to confirm|not a bot|bot check|confirm you(?:'| a)?re not a bot|cookies",
+            re.I,
+        ),
         "platform_blocked",
         "This platform is asking for a browser sign-in or bot check. Clipwell does not use accounts "
         "or cookies, so this public link cannot be read right now. Try again later or use the "
@@ -52,16 +66,14 @@ _ERROR_RULES: list[tuple[re.Pattern[str], str, str, int]] = [
         502,
     ),
     (
-        re.compile(r"age[- ]?restrict|confirm your age|sign in to view|members only", re.I),
-        "restricted_media",
-        "This video requires an account, age verification or creator approval. Clipwell cannot bypass those restrictions.",
-        422,
-    ),
-    (
-        re.compile(r"private|login required|members[- ]only|subscriber|age[- ]restricted", re.I),
-        "private_media",
-        "This post is private, members-only or age-restricted. Clipwell only handles public media.",
-        422,
+        # The bgutil provider is the only access-token source. If it is down,
+        # yt-dlp may surface one of these messages instead of a bot check.
+        re.compile(r"po token|po_token|pot provider|bgutil|get_pot|provider rejected", re.I),
+        "platform_blocked",
+        "This platform is asking for a browser sign-in or bot check. Clipwell does not use accounts "
+        "or cookies, so this public link cannot be read right now. Try again later or use the "
+        "platform's own download option.",
+        502,
     ),
     (
         re.compile(r"not available in your country|geo[- ]?block|geo[- ]?restrict", re.I),
@@ -71,20 +83,34 @@ _ERROR_RULES: list[tuple[re.Pattern[str], str, str, int]] = [
         422,
     ),
     (
+        re.compile(
+            r"private video|video unavailable|this video is unavailable|removed by the uploader|"
+            r"deleted|does not exist|http error 404|account.*terminated|members[- ]only",
+            re.I,
+        ),
+        "private_media",
+        "This video is private or deleted.",
+        422,
+    ),
+    (
         re.compile(r"rate.?limit|too many requests|http error 429", re.I),
         "platform_rate_limited",
         "The platform is rate-limiting requests from this server. Give it a few minutes and try again.",
         429,
     ),
     (
-        re.compile(r"unsupported url|no video formats|no video|no suitable|no formats", re.I),
+        re.compile(
+            r"unsupported url|no video formats|no video|no suitable|no formats|"
+            r"requested format is not available",
+            re.I,
+        ),
         "unsupported_media",
         "That page does not expose a public video stream. Paste a direct link to a public video, reel, "
         "clip or VOD.",
         422,
     ),
     (
-        re.compile(r"video unavailable|not available|removed|deleted|does not exist|http error 404", re.I),
+        re.compile(r"not available|removed|unavailable", re.I),
         "unavailable",
         "That post is unavailable. It may have been deleted, made private or moved.",
         422,
@@ -337,6 +363,39 @@ class YtDlpService:
     def pot_provider_configured(self) -> bool:
         return bool(self.settings.pot_provider_url)
 
+    async def check_pot_provider(self, timeout: float = 3.0) -> dict[str, Any]:
+        """Ping the bgutil provider without exposing its errors to clients."""
+
+        base_url = (self.settings.pot_provider_url or "").rstrip("/")
+        if not base_url:
+            return {"status": "fail", "reason": "not_configured", "provider": None}
+
+        started = time.monotonic()
+
+        def ping() -> tuple[int, dict[str, Any]]:
+            with urllib.request.urlopen(f"{base_url}/ping", timeout=timeout) as response:
+                body = response.read(4096).decode("utf-8", "replace")
+                return response.status, json.loads(body)
+
+        try:
+            status_code, payload = await asyncio.to_thread(ping)
+        except Exception as exc:
+            logger.warning("POT provider health check failed: %s", exc)
+            return {
+                "status": "fail",
+                "reason": type(exc).__name__,
+                "provider": base_url,
+            }
+
+        healthy = status_code == 200 and isinstance(payload, dict)
+        return {
+            "status": "ok" if healthy else "fail",
+            "provider": base_url,
+            "version": payload.get("version") if isinstance(payload, dict) else None,
+            "uptimeSeconds": payload.get("server_uptime") if isinstance(payload, dict) else None,
+            "latencyMs": round((time.monotonic() - started) * 1000),
+        }
+
     @property
     def available(self) -> bool:
         return self._command is not None
@@ -349,17 +408,6 @@ class YtDlpService:
     def ffmpeg_location(self) -> str | None:
         return self._ffmpeg
 
-    def _resolve_cookies(self) -> str | None:
-        if not self.settings.cookies_file:
-            return None
-        candidate = Path(self.settings.cookies_file).expanduser()
-        if candidate.is_file():
-            return str(candidate.resolve())
-        backend_candidate = Path(__file__).resolve().parent.parent / self.settings.cookies_file
-        if backend_candidate.is_file():
-            return str(backend_candidate.resolve())
-        return None
-
     def _base_args(self) -> list[str]:
         args = [
             "--no-warnings",
@@ -371,11 +419,6 @@ class YtDlpService:
             "--socket-timeout",
             str(self.settings.socket_timeout_seconds),
         ]
-        cookies = self._resolve_cookies()
-        if cookies:
-            args.extend(["--cookies", cookies])
-        if self.settings.pot_provider_url:
-            args.extend(["--extractor-args", f"youtubepot-bgutilhttp:base_url={self.settings.pot_provider_url}"])
         if self.settings.use_js_runtime:
             # Prefer Deno (installed in the image), fall back to Node.js.
             if self._deno:
@@ -407,6 +450,16 @@ class YtDlpService:
         is_kick = (platform is not None and platform.value == "kick") or "kick.com" in lowered
 
         if is_youtube:
+            if self.settings.pot_provider_url:
+                # yt-dlp resolves PO tokens through the bgutil HTTP plugin. The
+                # plugin caches VisitorData and tokens; the backend never uses
+                # cookies or account sessions.
+                args.extend(
+                    [
+                        "--extractor-args",
+                        f"youtubepot-bgutilhttp:base_url={self.settings.pot_provider_url}",
+                    ]
+                )
             # The PO-token provider works with the web-based clients. Mobile and
             # TV clients do not send PO tokens and are the ones that trip the
             # "confirm you're not a bot" wall on datacenter IPs.
