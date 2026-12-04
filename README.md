@@ -268,10 +268,10 @@ Relevant settings:
 
 ```dotenv
 POT_PROVIDER_URL=http://127.0.0.1:4416
-YOUTUBE_PLAYER_CLIENT=mweb,tv,web_safari
+YOUTUBE_PLAYER_CLIENT=web_safari
 ```
 
-Set `YOUTUBE_PLAYER_CLIENT` to an empty value to let yt-dlp choose its own client order. Check `/api/health` for `pot_provider`, `node` and `deno` flags.
+The default `web_safari` client is the fastest one that still receives PO tokens. If it returns no playable formats, the backend retries once with `mweb,tv,web_safari` automatically, so normal links stay fast. Set `YOUTUBE_PLAYER_CLIENT` to an empty value to let yt-dlp choose its own client order. Check `/api/health` for `pot_provider`, `node` and `deno` flags.
 
 ### Why one worker?
 

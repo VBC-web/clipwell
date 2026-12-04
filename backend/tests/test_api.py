@@ -130,10 +130,31 @@ def test_mp3_download_returns_audio_file(base_settings) -> None:
         finished = wait_for_job(client, created.json()["jobId"])
         assert finished["status"] == "ready", finished
         assert finished["filename"].endswith(".mp3")
-#UFO Siuuuuuu
         file_response = client.get(finished["downloadUrl"])
         assert file_response.status_code == 200
         assert file_response.headers["content-type"] == "audio/mpeg"
+
+
+def test_trim_is_limited_to_supported_platforms(base_settings) -> None:
+    app = create_app(base_settings)
+    with TestClient(app) as client:
+        extracted = client.post(
+            "/api/extract",
+            json={"url": "https://www.instagram.com/reel/ABC123/"},
+        ).json()
+        assert extracted["platform"] == "instagram"
+
+        response = client.post(
+            "/api/download",
+            json={
+                "mediaId": extracted["mediaId"],
+                "optionId": "v720",
+                "startTime": 1,
+                "endTime": 5,
+            },
+        )
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "trim_unsupported"
 
 
 def test_extract_rejects_unsupported_and_dangerous_urls(base_settings) -> None:

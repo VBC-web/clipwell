@@ -5,6 +5,7 @@ import logging
 import re
 import secrets
 import shutil
+import subprocess
 import time
 import unicodedata
 from dataclasses import dataclass, field
@@ -13,14 +14,17 @@ from pathlib import Path
 
 from .config import Settings
 from .errors import AppError
-from .extractors.ytdlp_engine import YtDlpService
+from .extractor import YtDlpService
 from .formats import OptionPlan
 from .media_store import MediaRecord
 from .models import JobOut, JobStatus
+from .url_policy import Platform
 
 logger = logging.getLogger("clipwell.jobs")
 
-_ACTIVE_STATUSES: frozenset[JobStatus] = frozenset({"queued", "downloading", "trimming", "processing"})
+_ACTIVE_STATUSES: frozenset[JobStatus] = frozenset(
+    {"queued", "downloading", "merging", "trimming", "processing"}
+)
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 
@@ -38,6 +42,7 @@ class Job:
     option_id: str
     title: str
     source_url: str
+    platform: Platform
     plan: OptionPlan
     status: JobStatus = "queued"
     progress: int = 0
@@ -153,6 +158,12 @@ class JobManager:
             )
 
         trim_mode = start_time is not None and end_time is not None
+        if trim_mode and media.platform not in {Platform.KICK, Platform.TWITCH, Platform.YOUTUBE}:
+            raise AppError(
+                "trim_unsupported",
+                "Trimming is only available for Kick, Twitch and YouTube videos.",
+                status_code=422,
+            )
 
         job = Job(
             id=secrets.token_urlsafe(18),
@@ -160,6 +171,7 @@ class JobManager:
             option_id=plan.id,
             title=media.title,
             source_url=media.source_url,
+            platform=media.platform,
             plan=plan,
             start_time=start_time,
             end_time=end_time,
@@ -173,10 +185,6 @@ class JobManager:
         return job
 
     async def _run(self, job: Job) -> None:
-        record = self._jobs.get(job.id)
-        if record is None:
-            return
-
         try:
             async with self._semaphore:
                 if self._shutting_down:
@@ -190,14 +198,24 @@ class JobManager:
                 workdir = self.jobs_dir / job.id
 
                 def report(percent: int, eta: int | None = None) -> None:
-                    job.progress = max(1, min(90, round(percent * 0.9)))
+                    # yt-dlp restarts its percentage when it moves between
+                    # streams; never let the visible bar move backwards.
+                    job.progress = max(job.progress, min(90, round(percent * 0.9)))
                     job.eta_seconds = eta
+
+                def report_stage(status: str, stage: str) -> None:
+                    job.status = status  # type: ignore[assignment]
+                    job.stage = stage
+                    job.progress = max(job.progress, 92)
+                    job.eta_seconds = None
 
                 path = await self.service.download(
                     job.source_url,
                     job.plan,
                     workdir,
                     report,
+                    report_stage,
+                    job.platform,
                 )
 
                 # Trim segment if requested (TrimTube pattern: FFmpeg -c copy,
@@ -218,30 +236,30 @@ class JobManager:
                         )
 
                     trimmed_path = workdir / f"{path.stem}_trimmed{path.suffix}"
-                    import subprocess as _subprocess
 
+                    # Fast seek: -ss before -i avoids decoding from the start.
                     trim_cmd = [
                         ffmpeg_path,
                         "-y",
-                        "-i",
-                        str(path),
                         "-ss",
                         str(job.start_time),
-                        "-to",
-                        str(job.end_time),
+                        "-i",
+                        str(path),
+                        "-t",
+                        str(job.end_time - job.start_time),
                         "-c",
                         "copy",
                         "-avoid_negative_ts",
                         "make_zero",
                         "-fflags",
-            "+genpts",
+                        "+genpts",
                         str(trimmed_path),
                     ]
 
                     def _trim() -> None:
-                        _subprocess.run(trim_cmd, check=True, capture_output=True)
+                        subprocess.run(trim_cmd, check=True, capture_output=True)
 
-                    loop = asyncio.get_event_loop()
+                    loop = asyncio.get_running_loop()
                     await loop.run_in_executor(None, _trim)
 
                     # Remove the full download to save disk space
@@ -253,7 +271,7 @@ class JobManager:
                     final_path = trimmed_path
 
                 job.status = "processing"
-                job.progress = 95
+                job.progress = 96
                 job.stage = "Preparing the file"
 
                 ext = final_path.suffix.lower().lstrip(".") or job.plan.ext

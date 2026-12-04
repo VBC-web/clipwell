@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from app.extractor import YtDlpService
+from app.extractor import _YOUTUBE_FALLBACK_CLIENTS, YtDlpService
 from app.url_policy import Platform
 
 
@@ -39,5 +39,7 @@ def test_youtube_uses_po_token_provider_and_client_order(base_settings) -> None:
     platform_args = service._platform_args(
         "https://www.youtube.com/watch?v=abcdefghijk", Platform.YOUTUBE
     )
-    assert "youtube:player_client=mweb,tv,web_safari" in platform_args
+    # The default client is the fast one; broader clients are only used as a fallback.
+    assert "youtube:player_client=web_safari" in platform_args
+    assert _YOUTUBE_FALLBACK_CLIENTS == "mweb,tv,web_safari"
 

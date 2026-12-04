@@ -4,6 +4,7 @@ import asyncio
 import logging
 import secrets
 import shutil
+import time
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -16,7 +17,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import Settings, get_settings
 from .errors import AppError
-from .extractors.ytdlp_engine import YtDlpService
+from .extractor import YtDlpService
 from .jobs import JobManager
 from .media_store import MediaStore
 from .models import (
@@ -199,6 +200,8 @@ async def job_stream(request: Request, job_id: str = _JobId) -> StreamingRespons
 
     async def event_generator():
         last_payload = None
+        last_sent = time.monotonic()
+        yield "retry: 1500\n\n"
         while True:
             if await request.is_disconnected():
                 break
@@ -210,7 +213,12 @@ async def job_stream(request: Request, job_id: str = _JobId) -> StreamingRespons
             payload = job.to_out().model_dump_json(by_alias=True)
             if payload != last_payload:
                 last_payload = payload
+                last_sent = time.monotonic()
                 yield f"data: {payload}\n\n"
+            elif time.monotonic() - last_sent >= 15:
+                # Keep proxies and browsers from closing an idle stream.
+                last_sent = time.monotonic()
+                yield ": keep-alive\n\n"
             if job.status in {"ready", "error", "expired"}:
                 break
             await asyncio.sleep(0.5)
@@ -267,6 +275,7 @@ async def media_captions(
             payload.lang,
             payload.auto,
             workdir,
+            record.platform,
         )
     finally:
         shutil.rmtree(workdir, ignore_errors=True)

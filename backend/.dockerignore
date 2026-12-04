@@ -1,0 +1,16 @@
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+.env
+cookies.txt
+cookies_input.json
+*.bak
+tests/
+requirements-dev.txt
+.astro/
+node_modules/
+temp/

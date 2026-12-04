@@ -26,6 +26,17 @@ from .url_policy import PLATFORMS, Platform
 
 logger = logging.getLogger("clipwell.extractor")
 
+# The first client is the fastest and still receives PO tokens. The fallback
+# list is only tried when the fast client cannot read the video, trading speed
+# for resilience.
+_YOUTUBE_FALLBACK_CLIENTS = "mweb,tv,web_safari"
+_YOUTUBE_RETRY_CODES = {
+    "platform_blocked",
+    "extract_failed",
+    "unsupported_media",
+    "extract_timeout",
+}
+
 _PROGRESS_RE = re.compile(r"\[download\]\s+(\d{1,3}(?:\.\d+)?)%")
 _LANG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,34}$")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -150,6 +161,16 @@ def _is_live(info: dict[str, Any]) -> bool:
         "is_live",
         "is_upcoming",
     }
+
+
+def _has_playable_formats(info: dict[str, Any]) -> bool:
+    formats = info.get("formats")
+    if not isinstance(formats, list):
+        return False
+    for entry in formats:
+        if isinstance(entry, dict) and entry.get("url"):
+            return True
+    return bool(info.get("url"))
 
 
 def _command_for_path(path: str) -> list[str]:
@@ -372,7 +393,12 @@ class YtDlpService:
             args.extend(["--ffmpeg-location", self._ffmpeg])
         return args
 
-    def _platform_args(self, url: str, platform: Platform | None = None) -> list[str]:
+    def _platform_args(
+        self,
+        url: str,
+        platform: Platform | None = None,
+        player_client: str | None = None,
+    ) -> list[str]:
         args: list[str] = []
         lowered = url.lower()
         is_youtube = (platform is not None and platform.value == "youtube") or "youtube.com" in lowered or "youtu.be" in lowered
@@ -384,7 +410,7 @@ class YtDlpService:
             # The PO-token provider works with the web-based clients. Mobile and
             # TV clients do not send PO tokens and are the ones that trip the
             # "confirm you're not a bot" wall on datacenter IPs.
-            players = (self.settings.youtube_player_client or "").strip()
+            players = (player_client or self.settings.youtube_player_client or "").strip()
             if players:
                 args.extend(["--extractor-args", f"youtube:player_client={players}"])
             # Speed: fetch fragments in parallel for DASH/HLS streams.
@@ -436,7 +462,14 @@ class YtDlpService:
         except (asyncio.TimeoutError, ProcessLookupError):
             pass
 
-    async def _run_json(self, url: str, platform: Platform | None = None, timeout: int | None = None, extra_args: list[str] | None = None) -> dict[str, Any]:
+    async def _run_json(
+        self,
+        url: str,
+        platform: Platform | None = None,
+        timeout: int | None = None,
+        extra_args: list[str] | None = None,
+        player_client: str | None = None,
+    ) -> dict[str, Any]:
         if self._command is None:
             raise AppError(
                 "service_unavailable",
@@ -445,7 +478,7 @@ class YtDlpService:
             )
 
         effective_timeout = timeout or self.settings.extract_timeout_seconds
-        args = self._base_args() + self._platform_args(url, platform) + (extra_args or []) + [
+        args = self._base_args() + self._platform_args(url, platform, player_client) + (extra_args or []) + [
             "--extractor-retries",
             "1",
             "--retries",
@@ -529,6 +562,7 @@ class YtDlpService:
         if _cached and (_t.monotonic() - _cached[0]) < self._extract_cache_ttl:
             logger.debug("extract cache hit: %s", _key)
             return _cached[1]
+        used_youtube_fallback = False
         if platform == Platform.TIKTOK:
             # Keep TikTok on the same yt-dlp extraction path as every platform.
             # Retry with an alternate API host only when the first attempt times out.
@@ -543,8 +577,47 @@ class YtDlpService:
                     timeout=self.settings.extract_timeout_seconds,
                     extra_args=["--extractor-args", "tiktok:api_hostname=api16-normal-c-useast1a.tiktokv.com"],
                 )
+        elif platform == Platform.YOUTUBE:
+            try:
+                info = await self._run_json(url, platform)
+            except AppError as exc:
+                if exc.code not in _YOUTUBE_RETRY_CODES:
+                    raise
+                logger.info(
+                    "YouTube fast client failed (%s); retrying with fallback clients",
+                    exc.code,
+                )
+                info = await self._run_json(
+                    url,
+                    platform,
+                    timeout=self.settings.extract_timeout_seconds,
+                    player_client=_YOUTUBE_FALLBACK_CLIENTS,
+                )
+                used_youtube_fallback = True
         else:
             info = await self._run_json(url, platform)
+
+        # YouTube's fastest web client occasionally returns a page without
+        # playable formats (SABR-only experiments). Retry with a broader client
+        # set only in that case, so normal links stay fast.
+        if (
+            platform == Platform.YOUTUBE
+            and not used_youtube_fallback
+            and not _has_playable_formats(info)
+        ):
+            logger.info("YouTube fast client returned no formats; retrying with fallback clients")
+            try:
+                fallback_info = await self._run_json(
+                    url,
+                    platform,
+                    timeout=self.settings.extract_timeout_seconds,
+                    player_client=_YOUTUBE_FALLBACK_CLIENTS,
+                )
+            except AppError:
+                logger.warning("YouTube fallback client also failed")
+            else:
+                if _has_playable_formats(fallback_info):
+                    info = fallback_info
 
         if _is_live(info):
             raise AppError(
@@ -609,10 +682,16 @@ class YtDlpService:
             options=options,
             captions=captions,
         )
-        try:
-            self._extract_cache[_key] = (_t.monotonic(), _result)
-        except Exception:
-            pass
+        now = _t.monotonic()
+        # Drop stale entries so the in-process cache cannot grow without bound
+        # on a long-running server.
+        if len(self._extract_cache) >= 128:
+            self._extract_cache = {
+                key: value
+                for key, value in self._extract_cache.items()
+                if now - value[0] < self._extract_cache_ttl
+            }
+        self._extract_cache[_key] = (now, _result)
         return _result
 
     async def download(
@@ -621,6 +700,8 @@ class YtDlpService:
         plan: OptionPlan,
         workdir: Path,
         on_progress: Callable[[int, int | None], None],
+        on_stage: Callable[[str, str], None] | None = None,
+        platform: Platform | None = None,
     ) -> Path:
         if self._command is None:
             raise AppError(
@@ -631,7 +712,7 @@ class YtDlpService:
 
         workdir.mkdir(parents=True, exist_ok=True, mode=0o700)
         template = str(workdir / "media.%(ext)s")
-        args = self._base_args() + self._platform_args(url, None) + [
+        args = self._base_args() + self._platform_args(url, platform) + [
             "--newline",
             "--progress",
             "--no-part",
@@ -703,6 +784,11 @@ class YtDlpService:
                     if not line:
                         break
                     text = line.decode("utf-8", "replace")
+                    if on_stage is not None:
+                        if "[Merger]" in text or "[VideoConvertor]" in text:
+                            on_stage("merging", "Merging video and audio")
+                        elif "[ExtractAudio]" in text or "[FixupM3u8]" in text:
+                            on_stage("processing", "Converting the file")
                     match = _PROGRESS_RE.search(text)
                     if match:
                         try:
@@ -779,6 +865,7 @@ class YtDlpService:
         lang: str,
         auto: bool,
         workdir: Path,
+        platform: Platform | None = None,
     ) -> SubtitleResult:
         if self._command is None:
             raise AppError(
@@ -788,7 +875,7 @@ class YtDlpService:
             )
 
         workdir.mkdir(parents=True, exist_ok=True, mode=0o700)
-        args = self._base_args() + [
+        args = self._base_args() + self._platform_args(url, platform) + [
             "--skip-download",
             "--write-auto-subs" if auto else "--write-subs",
             "--sub-langs",

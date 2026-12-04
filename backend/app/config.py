@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     pot_provider_url: str | None = "http://127.0.0.1:4416"
     # Player clients that cooperate with PO tokens. Override with an empty value
     # to let yt-dlp pick its own default client order.
-    youtube_player_client: str = "mweb,tv,web_safari"
+    youtube_player_client: str = "web_safari"
     http_proxy: str | None = None
     proxy_url: str | None = None
     use_js_runtime: bool = True
