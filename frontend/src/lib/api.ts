@@ -1,11 +1,6 @@
-export type PlatformKey =
-  | 'instagram'
-  | 'facebook'
-  | 'youtube'
-  | 'tiktok'
-  | 'kick'
-  | 'twitch'
-  | 'twitter';
+import type { PlatformKey } from './platforms';
+
+export type { PlatformKey } from './platforms';
 
 export interface FormatOption {
   id: string;

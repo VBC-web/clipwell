@@ -10,7 +10,12 @@ async function fallbackCopy(text: string): Promise<boolean> {
   textarea.setSelectionRange(0, text.length);
 
   try {
-    return document.execCommand('copy');
+    // execCommand is deprecated but remains the only fallback when the async
+    // Clipboard API is blocked; the cast keeps types happy without changing runtime.
+    const legacy = document as unknown as {
+      execCommand: (commandId: string) => boolean;
+    };
+    return legacy.execCommand('copy');
   } catch {
     return false;
   } finally {

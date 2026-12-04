@@ -90,7 +90,7 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
   const [toast, setToast] = useState<ToastState | null>(null);
   const [startTime, setStartTime] = useState<string>('');
   const [endTime, setEndTime] = useState<string>('');
-  const [isTrimming, setIsTrimming] = useState(false);
+  const [fetchElapsedMs, setFetchElapsedMs] = useState(0);
 
   const platformDefinition = platform ? PLATFORMS[platform] : null;
   const isHome = !platform;
@@ -105,7 +105,11 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
 
   const pendingJob = Boolean(
     job &&
-      ['queued', 'downloading', 'trimming', 'processing'].includes(job.status),
+      ['queued', 'downloading', 'merging', 'trimming', 'processing'].includes(job.status),
+  );
+  const trimActive = startTime.trim() !== '' && endTime.trim() !== '';
+  const trimSupported = Boolean(
+    platform && ['kick', 'twitch', 'youtube'].includes(platform),
   );
 
   const showToast = useCallback((message: string, tone: ToastTone = 'info') => {
@@ -117,6 +121,20 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
     const timer = window.setTimeout(() => setToast(null), 4600);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  // A live elapsed timer makes extraction feel responsive even though the
+  // platform does not report granular metadata-fetch progress.
+  useEffect(() => {
+    if (!busy) {
+      setFetchElapsedMs(0);
+      return;
+    }
+    const started = performance.now();
+    const timer = window.setInterval(() => {
+      setFetchElapsedMs(performance.now() - started);
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [busy]);
 
   const submit = useCallback(
     async (rawUrl: string) => {
@@ -155,6 +173,8 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
       setJob(null);
       setVideoId(null);
       setAudioId(null);
+      setStartTime('');
+      setEndTime('');
       setUrl(check.normalized);
 
       try {
@@ -341,7 +361,6 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
       return;
     }
 
-    setIsTrimming(Boolean(startSec !== null));
     setStarting(true);
     setJob(null);
     setToast(null);
@@ -359,7 +378,6 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
       setToast({ message: errorMessage(error), tone: 'error' });
     } finally {
       setStarting(false);
-      setIsTrimming(false);
     }
   }
 
@@ -587,7 +605,7 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
             <p className="mt-1 text-xs leading-relaxed text-danger/90">{uiError.message}</p>
             {uiError.code === 'unsupported' && (
               <p className="mt-2 text-xs text-danger/80">
-                Supported sites: Instagram, Facebook, YouTube, TikTok, Kick, Twitch and X.
+                Supported sites: Instagram, Facebook, YouTube, TikTok, Kick, Twitch, X and Threads.
               </p>
             )}
             <button
@@ -628,6 +646,11 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
               </p>
             </div>
           </div>
+          <div className="mt-3 flex items-center justify-between gap-3 text-[0.7rem] text-muted">
+            <span>{fetchElapsedMs < 1000 ? 'Starting…' : `${(fetchElapsedMs / 1000).toFixed(1)}s elapsed`}</span>
+            <span>Fetching formats</span>
+          </div>
+          <div className="progress-indeterminate mt-2 h-1.5 rounded-full bg-line" aria-hidden="true" />
           <div className="mt-5 grid gap-5 md:grid-cols-[17rem_1fr]">
             <div className="skeleton aspect-video rounded-md" />
             <div className="self-center space-y-3">
@@ -645,7 +668,7 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
 
       {media && (
         <div ref={resultRef} className="scroll-mt-24 pt-8">
-          {tab === 'video' && media.videoOptions.length > 0 && (media.durationSeconds ?? 0) >= 600 && (
+          {trimSupported && tab === 'video' && media.videoOptions.length > 0 && (media.durationSeconds ?? 0) >= 600 && (
             <section className="card mt-6 overflow-hidden animate-rise" aria-labelledby="trim-heading">
               <div className="border-b border-line px-4 pt-4 md:px-5">
                 <div className="flex items-start justify-between gap-3">
@@ -703,11 +726,11 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
                   </div>
                   <div className="flex flex-col gap-1 items-end">
                     <span className="text-xs text-muted">
-                      {isTrimming ? 'Trimming enabled' : 'Full video'}
+                      {trimActive ? 'Trimming enabled' : 'Full video'}
                     </span>
                   </div>
                 </div>
-                {isTrimming && (
+                {trimActive && (
                   <p className="mt-2 text-[0.68rem] text-success">
                     Trim will cut from {formatTime(parseTime(startTime) || 0)} to {formatTime(parseTime(endTime) || 0)}.
                   </p>

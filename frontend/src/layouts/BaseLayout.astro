@@ -5,6 +5,7 @@ import Footer from '../components/Footer.astro';
 import '../styles/global.css';
 import { SITE } from '../data/site';
 import { SITE_URL } from '../lib/seo';
+import { API_BASE } from '../lib/api';
 
 interface Props {
   title?: string;
@@ -63,6 +64,15 @@ const pageJsonLd = jsonLd
     ? [globalJsonLd, ...jsonLd]
     : [globalJsonLd, jsonLd]
   : [globalJsonLd];
+
+const apiOrigin = (() => {
+  if (!/^https?:\/\//i.test(API_BASE)) return null;
+  try {
+    return new URL(API_BASE).origin;
+  } catch {
+    return null;
+  }
+})();
 ---
 
 <!doctype html>
@@ -77,6 +87,8 @@ const pageJsonLd = jsonLd
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="sitemap" href="/sitemap-index.xml" />
+    {apiOrigin && <link rel="preconnect" href={apiOrigin} crossorigin />}
+    {apiOrigin && <link rel="dns-prefetch" href={apiOrigin} />}
     <script is:inline>
       (function () {
         try {

@@ -10,6 +10,10 @@ export default defineConfig({
   site,
   trailingSlash: 'always',
   output: 'static',
+  prefetch: {
+    prefetchAll: true,
+    defaultStrategy: 'viewport',
+  },
   integrations: [
     react(),
     sitemap({

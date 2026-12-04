@@ -712,6 +712,27 @@
     animation: fade 220ms ease both;
   }
 
+  .progress-indeterminate {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .progress-indeterminate::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inline-size: 40%;
+    border-radius: inherit;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--accent) 45%,
+      var(--accent) 55%,
+      transparent
+    );
+    animation: progress-slide 1.3s ease-in-out infinite;
+  }
+
   .skeleton {
     background: linear-gradient(
       90deg,
@@ -746,6 +767,15 @@
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(350%);
   }
 }
 

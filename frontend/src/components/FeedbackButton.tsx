@@ -11,7 +11,6 @@ export default function FeedbackButton() {
   const [message, setMessage] = useState('');
   const [email, setEmail] = useState('');
   const [prefillError, setPrefillError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
 
   useEffect(() => {
@@ -27,14 +26,12 @@ export default function FeedbackButton() {
 
   function reset() {
     setDone(false);
-    setSubmitting(false);
     setPrefillError(null);
   }
 
-  async function submit(event: React.FormEvent) {
+  async function submit(event: { preventDefault: () => void }) {
     event.preventDefault();
     if (!message.trim()) return;
-    setSubmitting(true);
     try {
       await fetch(apiUrl('/api/feedback'), {
         method: 'POST',
@@ -52,7 +49,6 @@ export default function FeedbackButton() {
       }, 1500);
     } catch {
       setDone(false);
-      setSubmitting(false);
     }
   }
 
@@ -166,7 +162,6 @@ export default function FeedbackButton() {
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     placeholder="Email (optional, if you'd like an update)"
-                    required
                   />
                 </div>
 
