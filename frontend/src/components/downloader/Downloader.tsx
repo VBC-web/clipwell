@@ -67,6 +67,14 @@ function errorMessage(error: unknown): string {
   return 'Something went wrong while processing this link.';
 }
 
+// Sliders work in whole minutes; a trimmed clip must span at least 15 minutes.
+const TRIM_STEP_SECONDS = 60;
+const MIN_TRIM_SECONDS = 15 * 60;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
 export default function Downloader({ platform, initialUrl = '', className = '' }: Props) {
   const inputId = useId();
   const helperId = `${inputId}-helper`;
@@ -112,6 +120,22 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
   const trimSupported = Boolean(
     platform && ['kick', 'twitch', 'youtube'].includes(platform),
   );
+
+  const mediaDuration = Math.max(0, Math.floor(media?.durationSeconds ?? 0));
+  const trimAvailable = mediaDuration >= MIN_TRIM_SECONDS;
+  const trimStartSec = clamp(
+    parseTime(startTime) ?? 0,
+    0,
+    Math.max(0, mediaDuration - MIN_TRIM_SECONDS),
+  );
+  const trimEndSec = clamp(
+    parseTime(endTime) ?? mediaDuration,
+    trimStartSec + MIN_TRIM_SECONDS,
+    mediaDuration,
+  );
+  const trimLengthSec = trimEndSec - trimStartSec;
+  const trimStartPct = mediaDuration > 0 ? (trimStartSec / mediaDuration) * 100 : 0;
+  const trimEndPct = mediaDuration > 0 ? (trimEndSec / mediaDuration) * 100 : 100;
 
   const showToast = useCallback((message: string, tone: ToastTone = 'info') => {
     setToast({ message, tone });
@@ -365,6 +389,10 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
       showToast('End time must be after start time.', 'error');
       return;
     }
+    if (startSec !== null && endSec !== null && endSec - startSec < MIN_TRIM_SECONDS) {
+      showToast('Trimmed clips must be at least 15 minutes long.', 'error');
+      return;
+    }
     if (media.durationSeconds && endSec && endSec > media.durationSeconds) {
       showToast(`End time exceeds video duration (${formatTime(media.durationSeconds)}).`, 'error');
       return;
@@ -420,10 +448,35 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
-  function normalizeTimeInput(value: string): string {
-    if (value.trim() === '') return '';
-    const parsed = parseTime(value);
-    return parsed === null ? value : formatTime(parsed);
+  function setTrimWindow(start: number, end: number) {
+    if (mediaDuration < MIN_TRIM_SECONDS) return;
+    const snap = (value: number) =>
+      Math.round(value / TRIM_STEP_SECONDS) * TRIM_STEP_SECONDS;
+    const maxStart = mediaDuration - MIN_TRIM_SECONDS;
+    const nextStart = clamp(snap(start), 0, maxStart);
+    const nextEnd = clamp(snap(end), nextStart + MIN_TRIM_SECONDS, mediaDuration);
+    setStartTime(formatTime(nextStart));
+    setEndTime(formatTime(nextEnd));
+  }
+
+  function handleTrimStart(value: number) {
+    const snapped = Math.round(value / TRIM_STEP_SECONDS) * TRIM_STEP_SECONDS;
+    const nextStart = clamp(
+      snapped,
+      0,
+      Math.max(0, trimEndSec - MIN_TRIM_SECONDS),
+    );
+    setTrimWindow(nextStart, trimEndSec);
+  }
+
+  function handleTrimEnd(value: number) {
+    const snapped = Math.round(value / TRIM_STEP_SECONDS) * TRIM_STEP_SECONDS;
+    const nextEnd = clamp(
+      snapped,
+      trimStartSec + MIN_TRIM_SECONDS,
+      mediaDuration,
+    );
+    setTrimWindow(trimStartSec, nextEnd);
   }
 
   const helperText = (() => {
@@ -699,7 +752,7 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
 
       {media && (
         <div ref={resultRef} className="scroll-mt-24 pt-8">
-          {trimSupported && tab === 'video' && media.videoOptions.length > 0 && (media.durationSeconds ?? 0) >= 600 && (
+          {trimSupported && tab === 'video' && media.videoOptions.length > 0 && trimAvailable && (
             <section className="card mt-6 overflow-hidden animate-rise" aria-labelledby="trim-heading">
               <div className="border-b border-line px-4 pt-4 md:px-5">
                 <div className="flex items-start justify-between gap-3">
@@ -708,66 +761,89 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
                       Trim segment (optional)
                     </h2>
                     <p className="mt-0.5 text-xs text-muted">
-                      Download only a portion of the video. Use HH:MM:SS — plain seconds also work.
+                      Drag the handles to choose the part you want. Minimum clip length is 15:00.
                     </p>
                   </div>
                 </div>
               </div>
               <div className="p-4 md:p-5">
-                <div className="grid gap-3 sm:grid-cols-4 items-end">
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs font-[650] uppercase tracking-[0.1em] text-muted">Start time</label>
-                    <input
-                      type="text"
-                      value={startTime}
-                      onChange={(e) => setStartTime(e.target.value)}
-                      onBlur={() => setStartTime((value) => normalizeTimeInput(value))}
-                      placeholder="00:00:00"
-                      className="text-input"
-                      aria-label="Start time (HH:MM:SS)"
-                    />
-                    <p className="mt-0.5 text-[0.65rem] text-muted">
-                      {media.durationSeconds ? `00:00:00 – ${formatTime(media.durationSeconds)}` : 'HH:MM:SS'}
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-md border border-line bg-surface-raised px-3 py-2">
+                    <p className="text-[0.65rem] font-[650] uppercase tracking-[0.1em] text-muted">Start</p>
+                    <p className="mt-0.5 font-mono text-base font-[650] tabular-nums text-ink">
+                      {formatTime(trimStartSec)}
                     </p>
                   </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs font-[650] uppercase tracking-[0.1em] text-muted">End time</label>
-                    <input
-                      type="text"
-                      value={endTime}
-                      onChange={(e) => setEndTime(e.target.value)}
-                      onBlur={() => setEndTime((value) => normalizeTimeInput(value))}
-                      placeholder="00:01:30"
-                      className="text-input"
-                      aria-label="End time (HH:MM:SS)"
-                    />
-                    <p className="mt-0.5 text-[0.65rem] text-muted">
-                      {media.durationSeconds ? `00:00:00 – ${formatTime(media.durationSeconds)}` : 'HH:MM:SS'}
+                  <div className="rounded-md border border-line bg-surface-raised px-3 py-2">
+                    <p className="text-[0.65rem] font-[650] uppercase tracking-[0.1em] text-muted">End</p>
+                    <p className="mt-0.5 font-mono text-base font-[650] tabular-nums text-ink">
+                      {formatTime(trimEndSec)}
                     </p>
                   </div>
-                  <div className="flex flex-col gap-1 items-end">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStartTime('');
-                        setEndTime('');
-                      }}
-                      className="btn btn-secondary btn-sm"
-                    >
-                      Clear
-                    </button>
-                  </div>
-                  <div className="flex flex-col gap-1 items-end">
-                    <span className="text-xs text-muted">
-                      {trimActive ? 'Trimming enabled' : 'Full video'}
-                    </span>
+                  <div className="rounded-md border border-line bg-accent-soft px-3 py-2">
+                    <p className="text-[0.65rem] font-[650] uppercase tracking-[0.1em] text-accent-ink">Clip length</p>
+                    <p className="mt-0.5 font-mono text-base font-[650] tabular-nums text-accent-ink">
+                      {formatTime(trimLengthSec)}
+                    </p>
                   </div>
                 </div>
-                {trimActive && (
-                  <p className="mt-2 text-[0.68rem] text-success">
-                    Trim will cut from {formatTime(parseTime(startTime) || 0)} to {formatTime(parseTime(endTime) || 0)}.
+
+                <div className="mt-4">
+                  <div className="range-slider">
+                    <div className="range-slider__track" aria-hidden="true" />
+                    <div
+                      className="range-slider__fill"
+                      style={{
+                        left: `${trimStartPct}%`,
+                        width: `${Math.max(0, trimEndPct - trimStartPct)}%`,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="range"
+                      min={0}
+                      max={mediaDuration}
+                      step={TRIM_STEP_SECONDS}
+                      value={trimStartSec}
+                      onChange={(e) => handleTrimStart(Number(e.target.value))}
+                      aria-label="Trim start"
+                      aria-valuetext={formatTime(trimStartSec)}
+                    />
+                    <input
+                      type="range"
+                      min={0}
+                      max={mediaDuration}
+                      step={TRIM_STEP_SECONDS}
+                      value={trimEndSec}
+                      onChange={(e) => handleTrimEnd(Number(e.target.value))}
+                      aria-label="Trim end"
+                      aria-valuetext={formatTime(trimEndSec)}
+                    />
+                  </div>
+                  <div className="mt-1 flex justify-between font-mono text-[0.65rem] tabular-nums text-muted">
+                    <span>00:00:00</span>
+                    <span>{formatTime(mediaDuration)}</span>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className={`text-[0.68rem] ${trimActive ? 'text-success' : 'text-muted'}`}>
+                    {trimActive
+                      ? `Trim will cut ${formatTime(trimStartSec)} – ${formatTime(trimEndSec)} (${formatTime(trimLengthSec)}).`
+                      : 'Full video. Drag a handle to select a clip of at least 15 minutes.'}
                   </p>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStartTime('');
+                      setEndTime('');
+                    }}
+                    disabled={!trimActive}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    Full video
+                  </button>
+                </div>
               </div>
             </section>
           )}
