@@ -353,12 +353,20 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
 
     const startSec = hasStart ? parseTime(startTime) : null;
     const endSec = hasEnd ? parseTime(endTime) : null;
+    if (hasStart && startSec === null) {
+      showToast('Start time must use HH:MM:SS (for example 00:05:30).', 'error');
+      return;
+    }
+    if (hasEnd && endSec === null) {
+      showToast('End time must use HH:MM:SS (for example 00:05:30).', 'error');
+      return;
+    }
     if ((startSec !== null || endSec !== null) && (startSec === null || endSec === null || endSec <= startSec)) {
       showToast('End time must be after start time.', 'error');
       return;
     }
     if (media.durationSeconds && endSec && endSec > media.durationSeconds) {
-      showToast(`End time exceeds video duration (${Math.floor(media.durationSeconds / 60)}:${String(Math.floor(media.durationSeconds % 60)).padStart(2, '0')}).`, 'error');
+      showToast(`End time exceeds video duration (${formatTime(media.durationSeconds)}).`, 'error');
       return;
     }
 
@@ -383,17 +391,39 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
   }
 
   function parseTime(value: string): number | null {
-    const match = value.match(/^(\d+):(\d{2})$/);
-    if (!match) return null;
-    const minutes = parseInt(match[1], 10);
-    const seconds = parseInt(match[2], 10);
-    return minutes * 60 + seconds;
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+
+    // Plain seconds are still accepted ("90").
+    if (/^\d+$/.test(trimmed)) {
+      return parseInt(trimmed, 10);
+    }
+
+    const parts = trimmed.split(':');
+    if (parts.length < 2 || parts.length > 3 || !parts.every((part) => /^\d+$/.test(part))) {
+      return null;
+    }
+
+    const numbers = parts.map((part) => parseInt(part, 10));
+    const [hours, minutes, seconds] =
+      numbers.length === 3 ? numbers : [0, numbers[0], numbers[1]];
+
+    if (minutes > 59 || seconds > 59) return null;
+    return hours * 3600 + minutes * 60 + seconds;
   }
 
   function formatTime(seconds: number): string {
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return `${m}:${String(s).padStart(2, '0')}`;
+    const total = Math.max(0, Math.floor(seconds));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function normalizeTimeInput(value: string): string {
+    if (value.trim() === '') return '';
+    const parsed = parseTime(value);
+    return parsed === null ? value : formatTime(parsed);
   }
 
   const helperText = (() => {
@@ -678,7 +708,7 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
                       Trim segment (optional)
                     </h2>
                     <p className="mt-0.5 text-xs text-muted">
-                      Download only a portion of the video. Times are relative to the full source.
+                      Download only a portion of the video. Use HH:MM:SS — plain seconds also work.
                     </p>
                   </div>
                 </div>
@@ -691,12 +721,13 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
                       type="text"
                       value={startTime}
                       onChange={(e) => setStartTime(e.target.value)}
-                      placeholder="0:00"
+                      onBlur={() => setStartTime((value) => normalizeTimeInput(value))}
+                      placeholder="00:00:00"
                       className="text-input"
-                      aria-label="Start time (MM:SS)"
+                      aria-label="Start time (HH:MM:SS)"
                     />
                     <p className="mt-0.5 text-[0.65rem] text-muted">
-                      {media.durationSeconds ? `0 – ${formatTime(media.durationSeconds)}` : 'MM:SS'}
+                      {media.durationSeconds ? `00:00:00 – ${formatTime(media.durationSeconds)}` : 'HH:MM:SS'}
                     </p>
                   </div>
                   <div className="flex flex-col gap-1">
@@ -705,12 +736,13 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
                       type="text"
                       value={endTime}
                       onChange={(e) => setEndTime(e.target.value)}
-                      placeholder="1:30"
+                      onBlur={() => setEndTime((value) => normalizeTimeInput(value))}
+                      placeholder="00:01:30"
                       className="text-input"
-                      aria-label="End time (MM:SS)"
+                      aria-label="End time (HH:MM:SS)"
                     />
                     <p className="mt-0.5 text-[0.65rem] text-muted">
-                      {media.durationSeconds ? `0 – ${formatTime(media.durationSeconds)}` : 'MM:SS'}
+                      {media.durationSeconds ? `00:00:00 – ${formatTime(media.durationSeconds)}` : 'HH:MM:SS'}
                     </p>
                   </div>
                   <div className="flex flex-col gap-1 items-end">
