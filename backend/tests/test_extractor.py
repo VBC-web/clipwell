@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from app.extractor import _YOUTUBE_FALLBACK_CLIENTS, YtDlpService, _classify_error
+from app.errors import AppError
 from app.formats import OptionPlan
 from app.url_policy import Platform
 
@@ -64,6 +65,88 @@ def test_tiktok_extraction_uses_ytdlp(monkeypatch, base_settings, media_info: di
 
     assert result.platform is Platform.TIKTOK
     assert calls == [("https://www.tiktok.com/@creator/video/123456789", Platform.TIKTOK)]
+
+
+def test_twitch_and_kick_skip_duration_limit(base_settings, media_info: dict[str, Any]) -> None:
+    settings = base_settings.model_copy(update={"max_duration_seconds": 4 * 3600})
+    service = YtDlpService(settings)
+    long_info = dict(media_info, duration=12 * 3600)
+
+    async def fake_run_json(url: str, platform: Platform | None = None, **kwargs):
+        return long_info
+
+    service._run_json = fake_run_json  # type: ignore[method-assign]
+
+    for platform, url in (
+        (Platform.TWITCH, "https://www.twitch.tv/videos/123456"),
+        (Platform.KICK, "https://kick.com/channel?video=abc123"),
+    ):
+        result = asyncio.run(service.extract(url, platform))
+        assert result.duration_seconds == 12 * 3600
+
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(
+            service.extract(
+                "https://www.youtube.com/watch?v=abcdefghijk", Platform.YOUTUBE
+            )
+        )
+    assert excinfo.value.code == "media_too_long"
+
+
+def test_unlimited_platform_downloads_skip_size_cap(tmp_path, base_settings) -> None:
+    script = tmp_path / "big_ytdlp.py"
+    script.write_text(
+        "import sys\n"
+        "from pathlib import Path\n"
+        "args = sys.argv[1:]\n"
+        "template = Path(args[args.index('-o') + 1])\n"
+        "workdir = template.parent\n"
+        "workdir.mkdir(parents=True, exist_ok=True)\n"
+        "(workdir / 'args.txt').write_text('\\n'.join(args), encoding='utf-8')\n"
+        "target = Path(str(template).replace('%(ext)s', 'mp4'))\n"
+        "target.write_bytes(b'x' * (2 * 1024 * 1024))\n"
+        "print('[download] 100.0% of 2.00MiB')\n"
+        "raise SystemExit(0)\n",
+        encoding="utf-8",
+    )
+    settings = base_settings.model_copy(
+        update={"ytdlp_path": str(script), "max_file_size_mb": 1}
+    )
+    service = YtDlpService(settings)
+    plan = OptionPlan(
+        id="v720",
+        kind="video",
+        label="720p",
+        ext="mp4",
+        selector="best[height<=720]",
+    )
+
+    workdir = tmp_path / "twitch-work"
+    result = asyncio.run(
+        service.download(
+            "https://www.twitch.tv/videos/123456",
+            plan,
+            workdir,
+            lambda percent, eta=None: None,
+            platform=Platform.TWITCH,
+        )
+    )
+
+    assert result.stat().st_size == 2 * 1024 * 1024
+    recorded = (workdir / "args.txt").read_text(encoding="utf-8").splitlines()
+    assert "--max-filesize" not in recorded
+
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(
+            service.download(
+                "https://www.youtube.com/watch?v=abcdefghijk",
+                plan,
+                tmp_path / "youtube-work",
+                lambda percent, eta=None: None,
+                platform=Platform.YOUTUBE,
+            )
+        )
+    assert excinfo.value.code == "file_too_large"
 
 
 def test_youtube_uses_po_token_provider_and_client_order(base_settings) -> None:

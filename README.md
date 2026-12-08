@@ -169,8 +169,10 @@ See `backend/.env.example` for the full list. The most important settings:
 | `YTDLP_PATH` | `PATH` lookup | Explicit yt-dlp executable |
 | `FFMPEG_LOCATION` | `PATH` lookup | Explicit ffmpeg executable or directory |
 | `TEMP_DIR` | system temp / `clipwell-api` | Temporary media and job directories |
-| `MAX_FILE_SIZE_MB` | `500` | Finished-file ceiling |
-| `MAX_DURATION_SECONDS` | `14400` | Four-hour source ceiling |
+| `MAX_FILE_SIZE_MB` | `2000` | Finished-file ceiling (Twitch/Kick are exempt) |
+| `MAX_DURATION_SECONDS` | `14400` | Four-hour source ceiling for most platforms |
+| `UNLIMITED_PLATFORMS` | `kick,twitch` | Platforms exempt from the duration and file-size ceilings |
+| `LONG_DOWNLOAD_TIMEOUT_SECONDS` | `86400` | Job timeout for unlimited-length platforms |
 | `MAX_CONCURRENT_JOBS` | `2` | Active yt-dlp downloads |
 | `MAX_PENDING_JOBS` | `20` | Queue ceiling |
 | `MEDIA_TTL_SECONDS` | `1200` | Media-token lifetime |
@@ -378,7 +380,7 @@ The current legal pages are written as a serious starting point, not as jurisdic
 - **No shell:** yt-dlp is invoked with `asyncio.create_subprocess_exec` and an argument list. URLs are passed as data, never interpolated into a shell string.
 - **No credentials:** the service never accepts cookies, sessions, passwords or DRM keys, and does not attempt access-control bypasses.
 - **Opaque formats:** the browser sends only a media token and option ID. Selectors remain server-side.
-- **Limits:** request body, source duration, output file size, extraction time, download time, concurrency and per-IP rates are all bounded.
+- **Limits:** request body, source duration, output file size, extraction time, download time, concurrency and per-IP rates are all bounded. Twitch and Kick are exempt from the duration and file-size ceilings so long VODs and clips can be saved.
 - **Temp lifecycle:** job directories are removed on failure, after file expiry, and at startup when orphaned. Paths are checked to remain inside the job directory.
 - **Response hardening:** `nosniff`, frame denial, referrer policy, permissions policy, no-store API caching and production HSTS are applied by middleware. Nginx adds a CSP and its own headers.
 - **Error hygiene:** raw yt-dlp stderr, internal paths and stack traces are logged server-side but never returned to the browser.

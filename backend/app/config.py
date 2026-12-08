@@ -51,6 +51,11 @@ class Settings(BaseSettings):
     download_buffer_size: str = "1M"
     max_duration_seconds: int = 14_400
     max_file_size_mb: int = 2000
+    # Twitch and Kick VODs frequently run for many hours. Those platforms skip
+    # the general duration/file-size ceilings and get a much longer job timeout
+    # so any public replay or clip can be saved.
+    unlimited_platforms: str = "kick,twitch"
+    long_download_timeout_seconds: int = 86_400
     media_ttl_seconds: int = 1200
     extract_cache_ttl_seconds: int = 300
     download_ttl_seconds: int = 900
@@ -96,6 +101,14 @@ class Settings(BaseSettings):
     @property
     def max_file_size_bytes(self) -> int:
         return self.max_file_size_mb * 1024 * 1024
+
+    @property
+    def unlimited_platform_names(self) -> set[str]:
+        return {
+            part.strip().lower()
+            for part in self.unlimited_platforms.split(",")
+            if part.strip()
+        }
 
 
 @lru_cache(maxsize=1)

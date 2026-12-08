@@ -439,6 +439,14 @@ class YtDlpService:
     def ffmpeg_location(self) -> str | None:
         return self._ffmpeg
 
+    def _unlimited(self, platform: Platform | None) -> bool:
+        """True when a platform is exempt from the duration/file-size caps."""
+
+        return (
+            platform is not None
+            and platform.value in self.settings.unlimited_platform_names
+        )
+
     def _base_args(self) -> list[str]:
         args = [
             "--no-warnings",
@@ -715,7 +723,11 @@ class YtDlpService:
             )
 
         duration = _as_int(info.get("duration"))
-        if duration and duration > self.settings.max_duration_seconds:
+        if (
+            duration
+            and duration > self.settings.max_duration_seconds
+            and not self._unlimited(platform)
+        ):
             hours = self.settings.max_duration_seconds / 3600
             raise AppError(
                 "media_too_long",
@@ -814,18 +826,26 @@ class YtDlpService:
 
         workdir.mkdir(parents=True, exist_ok=True, mode=0o700)
         template = str(workdir / "media.%(ext)s")
+        unbounded = self._unlimited(platform)
         common_args = [
             "--newline",
             "--progress",
             "--no-part",
             "--restrict-filenames",
-            "--max-filesize",
-            str(self.settings.max_file_size_bytes),
             "-f",
             plan.selector,
             "-o",
             template,
         ]
+        if not unbounded:
+            common_args.extend(
+                ["--max-filesize", str(self.settings.max_file_size_bytes)]
+            )
+        job_timeout = (
+            self.settings.long_download_timeout_seconds
+            if unbounded
+            else self.settings.job_timeout_seconds
+        )
 
         if plan.kind == "video":
             needs_merge = "+" in plan.selector or "bestvideo" in plan.selector
@@ -966,7 +986,7 @@ class YtDlpService:
 
             try:
                 return_code, stderr_text = await asyncio.wait_for(
-                    consume(), timeout=self.settings.job_timeout_seconds
+                    consume(), timeout=job_timeout
                 )
             except asyncio.TimeoutError:
                 await self._terminate(process)
@@ -1026,7 +1046,7 @@ class YtDlpService:
         size = resolved.stat().st_size
         if size <= 0:
             raise AppError("download_failed", "The prepared file was empty. Try again.", 502)
-        if size > self.settings.max_file_size_bytes:
+        if not unbounded and size > self.settings.max_file_size_bytes:
             resolved.unlink(missing_ok=True)
             raise AppError(
                 "file_too_large",
