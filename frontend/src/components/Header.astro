@@ -18,7 +18,8 @@ const allPlatforms = Object.values(PLATFORMS);
     <nav class="hidden items-center gap-1 lg:flex" aria-label="Primary navigation">
       {
         NAV_LINKS.map((link) => {
-          const isActive = link.href === '/about/' && pathname === '/about/';
+          const linkPath = link.href.split('#')[0];
+          const isActive = linkPath !== '/' && pathname.startsWith(linkPath);
           return (
             <a
               href={link.href}

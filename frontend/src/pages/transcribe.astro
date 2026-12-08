@@ -1,0 +1,247 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import Downloader from '../components/downloader/Downloader';
+import FaqSection from '../components/FaqSection.astro';
+import Icon from '../components/Icon.astro';
+import {
+  breadcrumbJsonLd,
+  faqJsonLd,
+  howToJsonLd,
+  webApplicationJsonLd,
+  webPageJsonLd,
+} from '../lib/seo';
+
+const path = '/transcribe/';
+const title = 'Transcribe Public Video & Streams with Timestamps — Clipwell';
+const description =
+  'Turn a public video or stream link into a timestamped transcript. Load creator captions or transcribe the audio locally with Whisper and export SRT, VTT or TXT. No download required.';
+
+const breadcrumbs = [{ label: 'Home', href: '/' }, { label: 'Transcribe video' }];
+
+const steps = [
+  {
+    title: 'Paste a public video or stream link',
+    body: 'Use a finished public YouTube, Twitch, Kick, TikTok, Instagram, Facebook, X or Threads video. Live broadcasts and private posts are not supported.',
+  },
+  {
+    title: 'Load captions or transcribe the audio',
+    body: 'If the platform published timed captions, load them instantly. Otherwise Clipwell downloads only the audio and runs Whisper locally to build timestamped segments.',
+  },
+  {
+    title: 'Review and export',
+    body: 'Read the transcript with timestamps, copy the plain text, or download it as SRT, VTT or TXT. You never have to save the video itself.',
+  },
+];
+
+const features = [
+  {
+    title: 'Timestamped segments',
+    body: 'Every line keeps its start and end time so the transcript can be matched back to the source video.',
+  },
+  {
+    title: 'Creator captions first',
+    body: 'When the platform exposes timed captions, they are offered directly and preserve the published timings.',
+  },
+  {
+    title: 'Local Whisper fallback',
+    body: 'No captions? Whisper transcribes the audio on the server. No paid API and no audio leaves the machine.',
+  },
+  {
+    title: 'SRT, VTT and TXT',
+    body: 'Export subtitles for an editor or plain text for notes, search and summaries in one click.',
+  },
+];
+
+const faqs = [
+  {
+    question: 'Does the transcribe tool download the video?',
+    answer:
+      'No. The transcribe-only page reads metadata, then either loads the published captions or downloads the audio track needed for Whisper. The finished video file is never prepared or offered on this page.',
+  },
+  {
+    question: 'Which platforms can I transcribe?',
+    answer:
+      'The same eight platforms as the downloader: Instagram, Facebook, YouTube, TikTok, Kick, Twitch, X and Threads. The link must point at a finished public video, VOD, reel or clip.',
+  },
+  {
+    question: 'Is there a video length limit?',
+    answer:
+      'No. Longer streams and multi-hour VODs can be transcribed in full. They take proportionally longer on CPU, and only one transcription runs at a time to keep the server responsive.',
+  },
+  {
+    question: 'Can I transcribe a live stream?',
+    answer:
+      'No. A live broadcast has no finished audio file to process. Wait for the replay or VOD and use that link instead.',
+  },
+  {
+    question: 'How accurate is the AI transcript?',
+    answer:
+      'Whisper is strong on clear speech, but names, numbers, accents and overlapping speakers can be wrong. Captions published by the creator are usually more accurate when they exist. Review anything you plan to quote.',
+  },
+  {
+    question: 'Are my transcripts stored?',
+    answer:
+      'Transcripts are held in temporary memory and expire automatically. Clipwell does not build a transcript library or keep the audio after the job finishes.',
+  },
+];
+
+const pageJsonLd = [
+  breadcrumbJsonLd(breadcrumbs),
+  webPageJsonLd({ name: title, description, path, dateModified: '2026-12-08' }),
+  webApplicationJsonLd({
+    name: 'Clipwell Transcribe — Public Video Transcripts',
+    description,
+    path,
+  }),
+  howToJsonLd({ name: 'How to transcribe a public video', description, steps }),
+  faqJsonLd(faqs),
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  path={path}
+  imageAlt="Clipwell transcribe public video tool"
+  jsonLd={pageJsonLd}
+>
+  <section class="border-b border-line">
+    <div class="container-page py-9 md:py-12">
+      <Breadcrumbs items={breadcrumbs} />
+
+      <div class="mt-7 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16">
+        <div>
+          <p class="eyebrow">Transcribe only</p>
+          <h1 id="page-heading" class="display-page mt-5">
+            <span class="mb-3 block font-sans text-[0.68rem] font-[750] uppercase tracking-[0.14em] text-muted">
+              Public video transcription
+            </span>
+            Turn any public video into a{' '}
+            <em class="font-[380] italic text-accent">timestamped transcript.</em>
+          </h1>
+
+          <div class="mt-6 max-w-2xl space-y-4">
+            <p class="lede">
+              Paste a public video or stream link and get the words in order, with timings. Load the
+              creator&apos;s captions when they exist, or let Whisper transcribe the audio locally.
+            </p>
+            <p class="lede">
+              This page is built for text only. No video file is prepared, so you can work through a
+              long stream without waiting for a full download.
+            </p>
+          </div>
+        </div>
+
+        <aside class="self-end lg:justify-self-end" aria-labelledby="glance-heading">
+          <div class="card p-5">
+            <h2 id="glance-heading" class="font-sans text-[0.7rem] font-[750] uppercase tracking-[0.12em] text-muted">
+              At a glance
+            </h2>
+            <ul class="mt-3 space-y-2.5">
+              {[
+                'Works with all eight supported platforms',
+                'Creator captions when available',
+                'Local Whisper transcription otherwise',
+                'SRT, VTT and TXT export',
+                'No video download on this page',
+              ].map((item) => (
+                <li class="flex items-start gap-2.5 text-sm text-soft">
+                  <Icon name="check" class="mt-0.5 h-4 w-4 flex-none text-sage" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            <div class="mt-4 border-t border-line pt-3">
+              <p class="text-[0.68rem] font-[700] uppercase tracking-[0.08em] text-muted">Public links only</p>
+              <p class="mt-1 text-xs leading-relaxed text-soft">
+                Private posts, login walls, live broadcasts and DRM-protected media are not supported.
+              </p>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="mt-9">
+        <Downloader mode="transcribe" client:load />
+      </div>
+    </div>
+  </section>
+
+  <div class="container-page pb-4 pt-16 md:pt-20">
+    <section class="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16" aria-labelledby="use-heading">
+      <div>
+        <p class="eyebrow">Step by step</p>
+        <h2 id="use-heading" class="display-section mt-3">How to transcribe a public video</h2>
+        <p class="mt-4 max-w-md text-sm leading-relaxed text-soft">
+          The workflow is short because nothing is rendered or uploaded to a paid service.
+        </p>
+        <div class="notice mt-6">
+          <strong class="text-ink">A quick check:</strong> open the link in a private window. If the
+          video does not play there, it is not public and Clipwell cannot transcribe it.
+        </div>
+      </div>
+
+      <ol class="grid">
+        {steps.map((step, index) => (
+          <li class="grid grid-cols-[2.5rem_1fr] gap-4 border-t border-line py-6 last:border-b sm:grid-cols-[3.5rem_1fr]">
+            <span class="font-display text-[1.9rem] leading-none text-line-strong">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <div>
+              <h3 class="text-[1.15rem] leading-tight">{step.title}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-soft">{step.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section id="features" class="section-rule mt-16 md:mt-20" aria-labelledby="features-heading">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">What you get</p>
+          <h2 id="features-heading" class="display-section mt-3">Text that keeps its place</h2>
+        </div>
+        <p class="max-w-sm text-sm leading-relaxed text-muted">
+          Transcripts are built from the public source. Nothing is invented when no speech or captions
+          exist.
+        </p>
+      </div>
+
+      <div class="mt-8 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-4">
+        {features.map((feature) => (
+          <article class="border-t border-line py-5">
+            <h3 class="text-[1.05rem] leading-tight">{feature.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-soft">{feature.body}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  </div>
+
+  <div class="container-page pt-16 md:pt-20">
+    <FaqSection
+      items={faqs}
+      id="faq"
+      title="Transcription FAQ"
+      description="Length, accuracy, storage and live-stream questions."
+    />
+  </div>
+
+  <section class="mt-16 border-t border-line bg-accent-soft/55">
+    <div class="container-page flex flex-col gap-6 py-14 md:flex-row md:items-center md:justify-between">
+      <div>
+        <p class="eyebrow">Need the file too?</p>
+        <h2 class="display-section mt-3 max-w-xl">The downloader adds video, audio and captions.</h2>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/#downloader" class="btn btn-primary btn-lg">
+          Open the downloader
+          <Icon name="arrow" class="h-4 w-4" />
+        </a>
+        <a href="/#platforms" class="btn btn-secondary btn-lg">All platforms</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

@@ -11,6 +11,7 @@ import {
   ArrowRight,
   Clipboard,
   Download,
+  FileText,
   LoaderCircle,
   LockKeyhole,
   ShieldCheck,
@@ -45,6 +46,7 @@ interface Props {
   platform?: PlatformKey;
   initialUrl?: string;
   className?: string;
+  mode?: 'download' | 'transcribe';
 }
 
 interface UiError {
@@ -75,7 +77,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-export default function Downloader({ platform, initialUrl = '', className = '' }: Props) {
+export default function Downloader({ platform, initialUrl = '', className = '', mode = 'download' }: Props) {
   const inputId = useId();
   const helperId = `${inputId}-helper`;
   const inputRef = useRef<HTMLInputElement>(null);
@@ -103,6 +105,7 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
 
   const platformDefinition = platform ? PLATFORMS[platform] : null;
   const isHome = !platform;
+  const transcribeOnly = mode === 'transcribe';
   const detection = useMemo(() => {
     if (!url.trim()) return null;
     return normalizeUrlInput(url);
@@ -187,7 +190,7 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
         return;
       }
 
-      if (isHome) {
+      if (isHome && !transcribeOnly) {
         setRedirecting(check.platform);
         window.location.assign(platformPathWithUrl(check.platform, check.normalized));
         return;
@@ -204,7 +207,7 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
 
       try {
         const result = await extractMedia(check.normalized);
-        if (result.platform !== platform) {
+        if (platform && result.platform !== platform) {
           throw new ApiError(
             'The link resolved to a different platform than this page handles. Open the matching downloader and try again.',
             { code: 'platform_mismatch' },
@@ -238,7 +241,7 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
         setBusy(false);
       }
     },
-    [isHome, platform],
+    [isHome, platform, transcribeOnly],
   );
 
   useEffect(() => {
@@ -509,15 +512,23 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
         <div className="border-b border-line px-4 py-4 md:px-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="eyebrow">{isHome ? 'Universal downloader' : `${platformDefinition?.name} downloader`}</p>
+              <p className="eyebrow">
+                {transcribeOnly
+                  ? 'Transcribe only'
+                  : isHome
+                    ? 'Universal downloader'
+                    : `${platformDefinition?.name} downloader`}
+              </p>
               <h2 className="mt-2 text-[1.45rem] leading-tight md:text-[1.65rem]">
-                {isHome
-                  ? 'Paste a public video link'
-                  : `Paste a public ${platformDefinition?.name} link`}
+                {transcribeOnly
+                  ? 'Paste a public video link to transcribe'
+                  : isHome
+                    ? 'Paste a public video link'
+                    : `Paste a public ${platformDefinition?.name} link`}
               </h2>
             </div>
             <span className="tag tag-accent">
-              {isHome ? 'Auto-detect' : 'Validated link'}
+              {transcribeOnly ? 'No download' : isHome ? 'Auto-detect' : 'Validated link'}
             </span>
           </div>
         </div>
@@ -577,10 +588,12 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
               >
                 {busy ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : transcribeOnly ? (
+                  <FileText className="h-4 w-4" aria-hidden="true" />
                 ) : (
                   <Download className="h-4 w-4" aria-hidden="true" />
                 )}
-                {busy ? 'Checking…' : 'Download'}
+                {busy ? 'Checking…' : transcribeOnly ? 'Transcribe' : 'Download'}
                 {!busy && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
               </button>
             </div>
@@ -752,7 +765,7 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
 
       {media && (
         <div ref={resultRef} className="scroll-mt-24 pt-8">
-          {trimSupported && tab === 'video' && media.videoOptions.length > 0 && trimAvailable && (
+          {!transcribeOnly && trimSupported && tab === 'video' && media.videoOptions.length > 0 && trimAvailable && (
             <section className="card mt-6 overflow-hidden animate-rise" aria-labelledby="trim-heading">
               <div className="border-b border-line px-4 pt-4 md:px-5">
                 <div className="flex items-start justify-between gap-3">
@@ -847,19 +860,33 @@ export default function Downloader({ platform, initialUrl = '', className = '' }
               </div>
             </section>
           )}
-          <DownloadPanel
-            media={media}
-            tab={tab}
-            onTabChange={handleTabChange}
-            videoId={videoId}
-            audioId={audioId}
-            onVideoChange={handleVideoChange}
-            onAudioChange={handleAudioChange}
-            job={job}
-            starting={starting}
-            onDownload={handleDownload}
-            onRetry={handleDownload}
-          />
+          {!transcribeOnly && (
+            <DownloadPanel
+              media={media}
+              tab={tab}
+              onTabChange={handleTabChange}
+              videoId={videoId}
+              audioId={audioId}
+              onVideoChange={handleVideoChange}
+              onAudioChange={handleAudioChange}
+              job={job}
+              starting={starting}
+              onDownload={handleDownload}
+              onRetry={handleDownload}
+            />
+          )}
+          {transcribeOnly && (
+            <p className="mt-6 text-sm leading-relaxed text-soft">
+              Need the video or audio file too?{' '}
+              <a
+                href={platformPathWithUrl(media.platform, media.sourceUrl)}
+                className="font-[650] text-accent-ink underline underline-offset-2"
+              >
+                Open the {PLATFORMS[media.platform].name} downloader
+              </a>{' '}
+              with this link already filled in.
+            </p>
+          )}
           <TranscriptPanel media={media} />
           <MediaDetails media={media} />
         </div>
