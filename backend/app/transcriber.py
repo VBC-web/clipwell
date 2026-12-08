@@ -153,7 +153,7 @@ class WhisperTranscriber:
             logger.exception("Whisper could not read the audio")
             raise AppError(
                 "transcribe_failed",
-                "The audio could not be transcribed. Try another link or a shorter video.",
+                "The audio could not be transcribed. Try another link.",
                 status_code=502,
             ) from exc
 
@@ -173,7 +173,7 @@ class WhisperTranscriber:
             logger.exception("Whisper failed while decoding audio")
             raise AppError(
                 "transcribe_failed",
-                "The audio could not be transcribed. Try another link or a shorter video.",
+                "The audio could not be transcribed. Try another link.",
                 status_code=502,
             ) from exc
 

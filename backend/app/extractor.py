@@ -1082,8 +1082,6 @@ class YtDlpService:
             "--progress",
             "--no-part",
             "--restrict-filenames",
-            "--max-filesize",
-            str(min(self.settings.max_file_size_bytes, 512 * 1024 * 1024)),
             "-f",
             "bestaudio/best",
             "-o",
@@ -1171,13 +1169,14 @@ class YtDlpService:
 
             try:
                 return_code, stderr_text = await asyncio.wait_for(
-                    consume(), timeout=timeout or self.settings.transcribe_timeout_seconds
+                    consume(),
+                    timeout=timeout or self.settings.transcribe_timeout_seconds or None,
                 )
             except asyncio.TimeoutError:
                 await self._terminate(process)
                 raise AppError(
                     "transcribe_timeout",
-                    "Preparing the audio took too long. Try a shorter video.",
+                    "Preparing the audio took too long. Try again in a moment.",
                     status_code=504,
                 ) from None
 

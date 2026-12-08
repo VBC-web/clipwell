@@ -41,8 +41,9 @@ class Settings(BaseSettings):
     extract_timeout_seconds: int = 60
     caption_timeout_seconds: int = 75
     job_timeout_seconds: int = 1800
-    transcribe_timeout_seconds: int = 1800
-    transcribe_max_duration_seconds: int = 7200
+    # 0 means no limit: any public video can be transcribed in full.
+    transcribe_timeout_seconds: int = 0
+    transcribe_max_duration_seconds: int = 0
     socket_timeout_seconds: int = 20
     # Download tuning. More fragments raise throughput on segmented YouTube
     # streams; 16 is a safe default that avoids aggressive throttling.

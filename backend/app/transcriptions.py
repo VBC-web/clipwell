@@ -125,11 +125,11 @@ class TranscriptionManager:
                 status_code=503,
             )
         duration = media.duration_seconds or 0
-        if duration > self.settings.transcribe_max_duration_seconds:
-            limit = self.settings.transcribe_max_duration_seconds // 60
+        limit = self.settings.transcribe_max_duration_seconds
+        if limit > 0 and duration > limit:
             raise AppError(
                 "transcription_too_long",
-                f"Transcription is limited to videos up to {limit} minutes.",
+                f"Transcription is limited to videos up to {limit // 60} minutes.",
                 status_code=422,
             )
 
@@ -181,7 +181,7 @@ class TranscriptionManager:
                     job.platform,
                     workdir,
                     download_progress,
-                    timeout=self.settings.transcribe_timeout_seconds,
+                    timeout=self.settings.transcribe_timeout_seconds or None,
                 )
 
                 job.status = "transcribing"

@@ -323,7 +323,11 @@ WHISPER_COMPUTE_TYPE=int8
 WHISPER_CPU_THREADS=2
 MAX_CONCURRENT_TRANSCRIPTIONS=1
 MAX_PENDING_TRANSCRIPTIONS=4
+TRANSCRIBE_MAX_DURATION_SECONDS=0
+TRANSCRIBE_TIMEOUT_SECONDS=0
 ```
+
+There is no source-length limit by default: `TRANSCRIBE_MAX_DURATION_SECONDS=0` and `TRANSCRIBE_TIMEOUT_SECONDS=0` mean any public video can be transcribed in full, including multi-hour streams. Set either to a positive number of seconds to re-enable a cap. Long jobs run one at a time and can take a while on CPU.
 
 `base` is the safe default for a 512 MB container. Set `WHISPER_MODEL=small` (or larger) for better word accuracy when more RAM is available; timestamps are segment-level and remain aligned to the source audio either way.
 
