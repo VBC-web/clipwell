@@ -8,6 +8,7 @@ OG_DIR.mkdir(parents=True, exist_ok=True)
 
 FONT_DIR = Path("C:/Windows/Fonts")
 GEORGIA = str(FONT_DIR / "georgia.ttf")
+GEORGIA_BOLD = str(FONT_DIR / "georgiab.ttf")
 GEORGIA_ITALIC = str(FONT_DIR / "georgiai.ttf")
 SANS = str(FONT_DIR / "segoeui.ttf")
 SANS_SEMIBOLD = str(FONT_DIR / "seguisb.ttf")
@@ -88,7 +89,7 @@ def make_og():
     draw.text(
         (margin + 62 * scale, 64 * scale),
         "Clipwell",
-        font=font(SANS_BOLD, 31 * scale),
+        font=font(GEORGIA_BOLD, 33 * scale),
         fill=INK,
     )
     draw.text(
@@ -130,13 +131,13 @@ def make_og():
     draw.text(
         (margin, 155 * scale),
         "Save the video.",
-        font=font(SANS_BOLD, 66 * scale),
+        font=font(GEORGIA, 70 * scale),
         fill=INK,
     )
     draw.text(
         (margin, 245 * scale),
         "Skip the noise.",
-        font=font(SANS_BOLD, 66 * scale),
+        font=font(GEORGIA_ITALIC, 70 * scale),
         fill=ACCENT,
     )
 
@@ -176,7 +177,7 @@ def make_og():
     draw.text(
         (card_x + pad, card_y + 43 * scale),
         "Paste a public link",
-        font=font(SANS_BOLD, 27 * scale),
+        font=font(GEORGIA, 30 * scale),
         fill=INK,
     )
 
