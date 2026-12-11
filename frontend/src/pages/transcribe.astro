@@ -118,7 +118,7 @@ const pageJsonLd = [
               Public video transcription
             </span>
             Turn any public video into a{' '}
-            <em class="font-[380] italic text-accent">timestamped transcript.</em>
+            <em class="not-italic text-accent">timestamped transcript.</em>
           </h1>
 
           <div class="mt-6 max-w-2xl space-y-4">
@@ -184,12 +184,12 @@ const pageJsonLd = [
 
       <ol class="grid">
         {steps.map((step, index) => (
-          <li class="grid grid-cols-[2.5rem_1fr] gap-4 border-t border-line py-6 last:border-b sm:grid-cols-[3.5rem_1fr]">
-            <span class="font-display text-[1.9rem] leading-none text-line-strong">
+          <li class="grid grid-cols-[2.75rem_1fr] gap-4 border-t border-line py-6 last:border-b sm:grid-cols-[3.25rem_1fr]">
+            <span class="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface-raised font-display text-sm font-[750] tabular-nums text-accent-ink">
               {String(index + 1).padStart(2, '0')}
             </span>
             <div>
-              <h3 class="text-[1.15rem] leading-tight">{step.title}</h3>
+              <h3 class="text-[1.12rem] font-[650] leading-tight">{step.title}</h3>
               <p class="mt-2 text-sm leading-relaxed text-soft">{step.body}</p>
             </div>
           </li>

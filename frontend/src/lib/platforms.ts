@@ -210,7 +210,7 @@ export function normalizeUrlInput(raw: string): UrlCheck {
     return {
       ok: false,
       error:
-        'Clipwell supports public links from Instagram, Facebook, YouTube, TikTok, Kick, Twitch and X. This site is not supported.',
+        'Clipwell supports public links from Instagram, Facebook, YouTube, TikTok, Kick, Twitch, X and Threads. This site is not supported.',
       errorCode: 'unsupported',
     };
   }

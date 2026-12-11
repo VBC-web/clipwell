@@ -379,3 +379,35 @@ def test_transcription_workflow(base_settings, monkeypatch) -> None:
         assert "00:00:04,000 --> 00:00:06,000" in finished["srt"]
         assert "WEBVTT" in finished["vtt"]
         assert "Hello from the test." in finished["text"]
+
+
+def test_feedback_accepts_optional_email(base_settings) -> None:
+    app = create_app(base_settings)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/feedback",
+            json={"category": "General Experience", "message": "Optional email check.", "email": None},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json() == {"status": "ok"}
+
+        without_email = client.post(
+            "/api/feedback",
+            json={"category": "General Experience", "message": "No email supplied."},
+        )
+        assert without_email.status_code == 200, without_email.text
+
+        log = base_settings.temp_path / "feedback.jsonl"
+        contents = log.read_text(encoding="utf-8")
+        assert "Optional email check." in contents
+        assert "No email supplied." in contents
+
+
+def test_feedback_rejects_empty_message(base_settings) -> None:
+    app = create_app(base_settings)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/feedback",
+            json={"category": "General Experience", "message": ""},
+        )
+        assert response.status_code == 422

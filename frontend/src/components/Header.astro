@@ -9,13 +9,13 @@ const allPlatforms = Object.values(PLATFORMS);
 ---
 
 <header
-  class="sticky top-0 z-50 border-b border-line/90 bg-canvas/92 backdrop-blur-md supports-[backdrop-filter]:bg-canvas/80"
+  class="sticky top-0 z-50 border-b border-line/80 bg-canvas/88 backdrop-blur-xl supports-[backdrop-filter]:bg-canvas/75"
   data-site-header
 >
-  <div class="container-page flex h-[4.5rem] items-center justify-between gap-4">
+  <div class="container-page flex h-[4.25rem] items-center justify-between gap-3">
     <Logo />
 
-    <nav class="hidden items-center gap-1 lg:flex" aria-label="Primary navigation">
+    <nav class="hidden items-center gap-0.5 lg:flex" aria-label="Primary navigation">
       {
         NAV_LINKS.map((link) => {
           const linkPath = link.href.split('#')[0];
@@ -24,8 +24,10 @@ const allPlatforms = Object.values(PLATFORMS);
             <a
               href={link.href}
               class:list={[
-                'rounded-sm px-3 py-2 text-[0.82rem] font-[650] no-underline transition-colors',
-                isActive ? 'text-accent-ink' : 'text-soft hover:bg-sunken hover:text-ink',
+                'rounded-sm px-3 py-2 text-[0.84rem] font-[550] no-underline transition-colors',
+                isActive
+                  ? 'bg-accent-soft text-accent-ink'
+                  : 'text-soft hover:bg-sunken hover:text-ink',
               ]}
               aria-current={isActive ? 'page' : undefined}
             >
@@ -36,7 +38,7 @@ const allPlatforms = Object.values(PLATFORMS);
       }
       <a
         href="/#downloader"
-        class="rounded-sm px-3 py-2 text-[0.82rem] font-[650] text-soft no-underline transition-colors hover:bg-sunken hover:text-ink"
+        class="rounded-sm px-3 py-2 text-[0.84rem] font-[550] text-soft no-underline transition-colors hover:bg-sunken hover:text-ink"
       >
         Downloader
       </a>
@@ -47,20 +49,20 @@ const allPlatforms = Object.values(PLATFORMS);
 
       <button
         type="button"
-        class="theme-toggle btn btn-ghost h-10 w-10 !min-h-0 !p-0"
+        class="theme-toggle grid h-9 w-9 place-items-center !p-0"
         data-theme-toggle
         aria-label="Switch to dark theme"
       >
-        <svg class="theme-icon-moon h-[1.15rem] w-[1.15rem]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="theme-icon-moon h-[1.05rem] w-[1.05rem]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M20.5 14.4A8.4 8.4 0 0 1 9.6 3.5 8.4 8.4 0 1 0 20.5 14.4Z"></path>
         </svg>
-        <svg class="theme-icon-sun h-[1.15rem] w-[1.15rem]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="theme-icon-sun h-[1.05rem] w-[1.05rem]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="4"></circle>
           <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path>
         </svg>
       </button>
 
-      <a href="/#downloader" class="btn btn-primary hidden h-10 !min-h-0 sm:inline-flex">
+      <a href="/#downloader" class="btn btn-primary hidden h-9 !min-h-0 rounded-md px-3.5 sm:inline-flex">
         Start a download
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M5 12h14M13 6l6 6-6 6"></path>
@@ -69,7 +71,7 @@ const allPlatforms = Object.values(PLATFORMS);
 
       <button
         type="button"
-        class="btn btn-ghost h-10 w-10 !min-h-0 !p-0 lg:hidden"
+        class="btn btn-ghost h-9 w-9 !min-h-0 !p-0 lg:hidden"
         data-mobile-toggle
         aria-expanded="false"
         aria-controls="mobile-navigation"
@@ -86,19 +88,19 @@ const allPlatforms = Object.values(PLATFORMS);
     <nav class="container-page py-5" aria-label="Mobile navigation">
       <div class="grid gap-1">
         {NAV_LINKS.map((link) => (
-          <a href={link.href} class="rounded-sm px-3 py-2.5 text-sm font-[650] text-ink no-underline hover:bg-sunken">
+          <a href={link.href} class="rounded-md px-3 py-2.5 text-sm font-[550] text-ink no-underline hover:bg-sunken">
             {link.label}
           </a>
         ))}
-        <a href="/#downloader" class="rounded-sm px-3 py-2.5 text-sm font-[650] text-ink no-underline hover:bg-sunken">
+        <a href="/#downloader" class="rounded-md px-3 py-2.5 text-sm font-[550] text-ink no-underline hover:bg-sunken">
           Downloader
         </a>
       </div>
 
-      <p class="mb-2 mt-5 px-3 text-[0.66rem] font-[750] uppercase tracking-[0.14em] text-muted">Platforms</p>
+      <p class="mb-2 mt-5 px-3 text-[0.66rem] font-[650] uppercase tracking-[0.14em] text-muted">Platforms</p>
       <div class="grid grid-cols-2 gap-x-2 gap-y-1">
         {allPlatforms.map((platform) => (
-          <a href={`/${platform.slug}/`} class="rounded-sm px-3 py-2 text-[0.82rem] font-[600] text-soft no-underline hover:bg-sunken hover:text-ink">
+          <a href={`/${platform.slug}/`} class="rounded-md px-3 py-2 text-[0.82rem] font-[500] text-soft no-underline hover:bg-sunken hover:text-ink">
             {platform.name}
           </a>
         ))}
@@ -106,11 +108,11 @@ const allPlatforms = Object.values(PLATFORMS);
 
       <div class="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-line px-3 pt-4">
         {LEGAL_LINKS.slice(0, 3).map((link) => (
-          <a href={link.href} class="text-[0.72rem] font-[600] text-muted no-underline hover:text-ink">
+          <a href={link.href} class="text-[0.72rem] font-[500] text-muted no-underline hover:text-ink">
             {link.label}
           </a>
         ))}
-        <a href="/contact/" class="text-[0.72rem] font-[600] text-muted no-underline hover:text-ink">Contact</a>
+        <a href="/contact/" class="text-[0.72rem] font-[500] text-muted no-underline hover:text-ink">Contact</a>
       </div>
     </nav>
   </div>
@@ -131,7 +133,7 @@ const allPlatforms = Object.values(PLATFORMS);
       button.setAttribute('aria-label', label);
       button.setAttribute('title', label);
     });
-    themeColor?.setAttribute('content', currentTheme() === 'dark' ? '#0c100d' : '#f5f3ec');
+    themeColor?.setAttribute('content', currentTheme() === 'dark' ? '#0b0f0d' : '#ffffff');
   }
 
   function setTheme(theme: 'light' | 'dark') {

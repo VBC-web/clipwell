@@ -60,7 +60,7 @@ function VideoChoice({
           }`}
           aria-hidden="true"
         >
-          {checked && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+          {checked && <span className="h-1.5 w-1.5 rounded-full bg-on-accent" />}
         </span>
       </span>
       <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.7rem] text-muted">
@@ -163,7 +163,7 @@ export function DownloadPanel({
       <div className="border-b border-line px-4 pt-4 md:px-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 id="format-heading" className="font-sans text-base font-[750] tracking-[-0.01em] text-ink">
+            <h2 id="format-heading" className="font-display text-base font-[700] tracking-[-0.01em] text-ink">
               Choose a download
             </h2>
             <p className="mt-0.5 text-xs text-muted">

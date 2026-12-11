@@ -67,38 +67,38 @@ const pageJsonLd = [
           <p class="eyebrow">Public media, saved cleanly</p>
           <h1 id="hero-heading" class="display-hero mt-5">
             Save the video.<br />
-            <em class="font-[380] italic text-accent">Skip the noise.</em>
+            <span class="text-accent">Skip the noise.</span>
           </h1>
           <p class="lede mt-6 max-w-xl">
-            Paste a public link from YouTube, Instagram, TikTok, Twitch, X, Facebook or Kick.
-            Clipwell shows the real formats, captions and post details — and says so when a
-            platform refuses.
+            Paste a public link from YouTube, Instagram, TikTok, Twitch, X, Facebook, Kick or
+            Threads. Clipwell shows the real formats, captions and post details — and says so when
+            a platform refuses.
           </p>
 
-          <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.78rem] font-[650] text-soft">
-            <span class="inline-flex items-center gap-1.5">
-              <Icon name="shield" class="h-4 w-4 text-sage" />
+          <div class="mt-6 flex flex-wrap items-center gap-2">
+            <span class="trust-pill">
+              <Icon name="shield" class="h-3.5 w-3.5 text-sage" />
               No account
             </span>
-            <span class="inline-flex items-center gap-1.5">
-              <Icon name="lock" class="h-4 w-4 text-sage" />
+            <span class="trust-pill">
+              <Icon name="lock" class="h-3.5 w-3.5 text-sage" />
               No DRM workarounds
             </span>
-            <span class="inline-flex items-center gap-1.5">
-              <Icon name="clock" class="h-4 w-4 text-sage" />
+            <span class="trust-pill">
+              <Icon name="clock" class="h-3.5 w-3.5 text-sage" />
               Temporary files
             </span>
           </div>
 
           <div class="mt-8 border-t border-line pt-5">
-            <p class="text-[0.66rem] font-[750] uppercase tracking-[0.14em] text-muted">
+            <p class="text-[0.66rem] font-[600] uppercase tracking-[0.14em] text-muted">
               Built for public links from
             </p>
-            <div class="mt-3 flex flex-wrap items-center gap-2.5">
+            <div class="mt-3 flex flex-wrap items-center gap-2">
               {platforms.map((platform) => (
                 <a
                   href={`/${platform.slug}/`}
-                  class="group inline-flex items-center gap-1.5 text-[0.76rem] font-[650] text-soft no-underline transition-colors hover:text-ink"
+                  class="group inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-raised py-1 pl-1 pr-2.5 text-[0.74rem] font-[500] text-soft no-underline transition-all hover:-translate-y-0.5 hover:border-line-strong hover:text-ink hover:shadow-soft"
                   title={`${platform.name} downloader`}
                 >
                   <PlatformIcon platform={platform.key} size="sm" class="h-6 w-6" />
@@ -109,7 +109,7 @@ const pageJsonLd = [
           </div>
         </div>
 
-        <div class="animate-rise [animation-delay:80ms]">
+        <div class="hero-panel animate-rise [animation-delay:80ms]">
           <Downloader client:load />
           <p class="mt-3 px-1 text-center text-[0.68rem] leading-relaxed text-muted sm:text-left">
             By using Clipwell you confirm you have the right to download the linked media. Public
@@ -125,7 +125,7 @@ const pageJsonLd = [
       <div>
         <p class="eyebrow">Supported platforms</p>
         <h2 id="platforms-heading" class="display-section mt-3">
-          Eight platforms.<br />Seven direct routes.
+          Eight platforms.<br />Eight direct routes.
         </h2>
       </div>
       <div class="max-w-xl lg:justify-self-end">
@@ -140,25 +140,37 @@ const pageJsonLd = [
       </div>
     </div>
 
-    <div class="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
       {platforms.map((platform) => (
         <PlatformCard platform={platform.key} />
       ))}
-      <a
-        href="#downloader"
-        class="group flex min-h-[10.5rem] flex-col justify-between rounded-lg border border-dashed border-line-strong bg-transparent p-4 no-underline transition-colors hover:border-accent hover:bg-accent-soft/30"
-      >
-        <span class="grid h-10 w-10 place-items-center rounded-sm border border-line bg-surface text-accent">
-          <Icon name="link" class="h-4 w-4" />
-        </span>
-        <span>
-          <span class="block font-display text-[1.1rem] leading-tight text-ink">Not sure yet?</span>
-          <span class="mt-1 block text-xs leading-relaxed text-muted">
-            Paste the link above. Clipwell will identify the platform for you.
-          </span>
-        </span>
-      </a>
     </div>
+    <a
+      href="#downloader"
+      class="group mt-3 flex items-center gap-4 rounded-lg border border-dashed border-line-strong bg-transparent p-4 no-underline transition-all hover:border-accent hover:bg-accent-soft/40"
+    >
+      <span class="grid h-10 w-10 flex-none place-items-center rounded-md border border-line bg-surface text-accent-ink transition-colors group-hover:border-accent/40 group-hover:bg-surface-raised">
+        <Icon name="link" class="h-4 w-4" />
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="block font-display text-[1rem] font-[650] leading-tight text-ink">Not sure which platform?</span>
+        <span class="mt-0.5 block text-xs leading-relaxed text-muted">
+          Paste the link above and Clipwell will identify the platform for you.
+        </span>
+      </span>
+      <svg
+        class="h-4 w-4 flex-none text-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-accent-ink"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M5 12h14M13 6l6 6-6 6"></path>
+      </svg>
+    </a>
   </section>
 
   <section id="how-it-works" class="border-y border-line bg-surface/55 scroll-mt-24" aria-labelledby="how-heading">
@@ -174,20 +186,20 @@ const pageJsonLd = [
         </div>
 
         <ol class="grid gap-0">
-          <li class="grid grid-cols-[3rem_1fr] gap-4 border-t border-line py-6 sm:grid-cols-[4rem_1fr] sm:gap-6">
-            <span class="font-display text-[2.1rem] leading-none text-line-strong">01</span>
+          <li class="grid grid-cols-[2.75rem_1fr] gap-4 border-t border-line py-6 sm:grid-cols-[3.25rem_1fr] sm:gap-6">
+            <span class="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface-raised font-display text-sm font-[750] tabular-nums text-accent-ink">01</span>
             <div>
-              <h3 class="text-[1.25rem] leading-tight">Copy a public post link</h3>
+              <h3 class="text-[1.18rem] font-[650] leading-tight">Copy a public post link</h3>
               <p class="mt-2 max-w-lg text-sm leading-relaxed text-soft">
                 Use the platform’s Copy link action on the video itself. A profile, playlist or
                 search page does not identify one piece of media, so Clipwell rejects it early.
               </p>
             </div>
           </li>
-          <li class="grid grid-cols-[3rem_1fr] gap-4 border-t border-line py-6 sm:grid-cols-[4rem_1fr] sm:gap-6">
-            <span class="font-display text-[2.1rem] leading-none text-line-strong">02</span>
+          <li class="grid grid-cols-[2.75rem_1fr] gap-4 border-t border-line py-6 sm:grid-cols-[3.25rem_1fr] sm:gap-6">
+            <span class="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface-raised font-display text-sm font-[750] tabular-nums text-accent-ink">02</span>
             <div>
-              <h3 class="text-[1.25rem] leading-tight">Let the detector check the route</h3>
+              <h3 class="text-[1.18rem] font-[650] leading-tight">Let the detector check the route</h3>
               <p class="mt-2 max-w-lg text-sm leading-relaxed text-soft">
                 The hostname and media path are validated in your browser. If the platform does not
                 match the page, you get a suggestion and a button to the correct downloader — with
@@ -195,17 +207,17 @@ const pageJsonLd = [
               </p>
               <div class="mt-4 flex max-w-md flex-wrap items-center gap-2 rounded-md border border-line bg-canvas p-2.5 font-mono text-[0.68rem] text-muted">
                 <span class="truncate">instagram.com/reel/…</span>
-                <span class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-xs bg-success-soft px-1.5 py-0.5 font-sans text-[0.62rem] font-[700] uppercase tracking-[0.05em] text-success">
+                <span class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 font-sans text-[0.6rem] font-[600] uppercase tracking-[0.05em] text-success">
                   <span class="live-dot" aria-hidden="true"></span>
                   Instagram detected
                 </span>
               </div>
             </div>
           </li>
-          <li class="grid grid-cols-[3rem_1fr] gap-4 border-y border-line py-6 sm:grid-cols-[4rem_1fr] sm:gap-6">
-            <span class="font-display text-[2.1rem] leading-none text-line-strong">03</span>
+          <li class="grid grid-cols-[2.75rem_1fr] gap-4 border-y border-line py-6 sm:grid-cols-[3.25rem_1fr] sm:gap-6">
+            <span class="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface-raised font-display text-sm font-[750] tabular-nums text-accent-ink">03</span>
             <div>
-              <h3 class="text-[1.25rem] leading-tight">Choose what the source really offers</h3>
+              <h3 class="text-[1.18rem] font-[650] leading-tight">Choose what the source really offers</h3>
               <p class="mt-2 max-w-lg text-sm leading-relaxed text-soft">
                 Review the thumbnail, creator and description, then pick a listed video quality,
                 audio format or caption track. Progress is visible, errors are specific, and

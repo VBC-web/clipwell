@@ -1,11 +1,11 @@
 {
   "name": "Clipwell",
   "short_name": "Clipwell",
-  "description": "Save public video, audio and captions from seven major platforms.",
+  "description": "Save public video, audio and captions from eight major platforms.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f5f3ec",
-  "theme_color": "#d94f2b",
+  "background_color": "#ffffff",
+  "theme_color": "#ff7959",
   "icons": [
     {
       "src": "/favicon.svg",

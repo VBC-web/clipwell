@@ -13,15 +13,18 @@ SANS = str(FONT_DIR / "segoeui.ttf")
 SANS_SEMIBOLD = str(FONT_DIR / "seguisb.ttf")
 SANS_BOLD = str(FONT_DIR / "segoeuib.ttf")
 
-CANVAS = "#f5f3ec"
-SURFACE = "#fffdf7"
-INK = "#11150f"
-SOFT = "#3f463c"
-MUTED = "#687064"
-LINE = "#d8d5ca"
-ACCENT = "#d94f2b"
-SUCCESS = "#246b4a"
-SUCCESS_SOFT = "#e1f0e8"
+CANVAS = "#ffffff"
+SURFACE = "#f8faf9"
+SUNKEN = "#f1f5f3"
+INK = "#17211c"
+SOFT = "#46554d"
+MUTED = "#68756d"
+LINE = "#e3eae5"
+ACCENT = "#f46f50"
+ACCENT_SOFT = "#fdeee9"
+ACCENT_CONTRAST = "#1f130e"
+SUCCESS = "#1f7a4d"
+SUCCESS_SOFT = "#e6f4ec"
 
 
 def font(path: str, size: int):
@@ -35,20 +38,20 @@ def logo_mark(draw: ImageDraw.ImageDraw, x: int, y: int, size: int, fill: str = 
     stroke = max(3, int(size * 0.075))
     top = y + size * 0.24
     bottom = y + size * 0.68
-    draw.line((cx, top, cx, bottom), fill=CANVAS, width=stroke)
+    draw.line((cx, top, cx, bottom), fill=ACCENT_CONTRAST, width=stroke)
     draw.line(
         (cx - size * 0.14, bottom - size * 0.14, cx, bottom),
-        fill=CANVAS,
+        fill=ACCENT_CONTRAST,
         width=stroke,
     )
     draw.line(
         (cx + size * 0.14, bottom - size * 0.14, cx, bottom),
-        fill=CANVAS,
+        fill=ACCENT_CONTRAST,
         width=stroke,
     )
     draw.line(
         (x + size * 0.26, y + size * 0.76, x + size * 0.74, y + size * 0.76),
-        fill=CANVAS,
+        fill=ACCENT_CONTRAST,
         width=stroke,
     )
 
@@ -84,7 +87,7 @@ def make_og():
     logo_mark(draw, margin, 62 * scale, 46 * scale)
     draw.text(
         (margin + 62 * scale, 64 * scale),
-        "clipwell",
+        "Clipwell",
         font=font(SANS_BOLD, 31 * scale),
         fill=INK,
     )
@@ -96,7 +99,7 @@ def make_og():
     )
 
     # Top-right badge.
-    badge_text = "7 PLATFORM ROUTES"
+    badge_text = "8 PLATFORMS"
     badge_font = font(SANS_BOLD, 11 * scale)
     badge_w = draw.textlength(badge_text, font=badge_font)
     badge_x = width * scale - margin - badge_w - 34 * scale
@@ -127,19 +130,19 @@ def make_og():
     draw.text(
         (margin, 155 * scale),
         "Save the video.",
-        font=font(GEORGIA, 78 * scale),
+        font=font(SANS_BOLD, 66 * scale),
         fill=INK,
     )
     draw.text(
         (margin, 245 * scale),
         "Skip the noise.",
-        font=font(GEORGIA_ITALIC, 78 * scale),
+        font=font(SANS_BOLD, 66 * scale),
         fill=ACCENT,
     )
 
     draw.multiline_text(
         (margin, 374 * scale),
-        "Public video, audio and captions from seven\nmajor platforms. Real formats only.",
+        "Public video, audio and captions from eight\nmajor platforms. Real formats only.",
         font=font(SANS, 24 * scale),
         fill=SOFT,
         spacing=12 * scale,
@@ -173,7 +176,7 @@ def make_og():
     draw.text(
         (card_x + pad, card_y + 43 * scale),
         "Paste a public link",
-        font=font(GEORGIA, 29 * scale),
+        font=font(SANS_BOLD, 27 * scale),
         fill=INK,
     )
 
@@ -181,7 +184,7 @@ def make_og():
     draw.rounded_rectangle(
         (card_x + pad, input_y, card_x + card_w - pad, input_y + 50 * scale),
         radius=7 * scale,
-        fill="#f5f3ec",
+        fill=SUNKEN,
         outline=LINE,
         width=1 * scale,
     )
@@ -238,7 +241,7 @@ def make_og():
         draw.rounded_rectangle(
             (card_x + pad, top, card_x + card_w - pad, top + 35 * scale),
             radius=6 * scale,
-            fill="#f5f3ec" if index else "#f7e4dc",
+            fill=SUNKEN if index else "#f7e4dc",
             outline=LINE if index else "#e9b7a8",
             width=1 * scale,
         )
@@ -287,7 +290,7 @@ def make_og():
     draw.line((margin, footer_y, width * scale - margin, footer_y), fill=LINE, width=1 * scale)
     draw.text(
         (margin, footer_y + 18 * scale),
-        "YouTube  ·  Instagram  ·  TikTok  ·  Twitch  ·  X  ·  Facebook  ·  Kick",
+        "YouTube  ·  Instagram  ·  TikTok  ·  Twitch  ·  X  ·  Facebook  ·  Kick  ·  Threads",
         font=font(SANS_SEMIBOLD, 13 * scale),
         fill=MUTED,
     )
@@ -306,3 +309,4 @@ if __name__ == "__main__":
     make_apple_icon()
     make_og()
     print("Generated apple-touch-icon.png and og/clipwell-og.png")
+

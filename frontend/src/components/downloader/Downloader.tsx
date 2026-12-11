@@ -504,7 +504,10 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
   );
 
   const inputPlaceholder =
-    platformDefinition?.inputPlaceholder || 'Paste a public video link from any supported platform';
+    platformDefinition?.inputPlaceholder ||
+    (transcribeOnly
+      ? 'Paste a public video link to transcribe'
+      : 'Paste a public video link');
 
   return (
     <div id="downloader" className={`scroll-mt-24 ${className}`}>
@@ -519,7 +522,7 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
                     ? 'Universal downloader'
                     : `${platformDefinition?.name} downloader`}
               </p>
-              <h2 className="mt-2 text-[1.45rem] leading-tight md:text-[1.65rem]">
+              <h2 className="mt-2 font-display text-[1.35rem] font-[700] leading-tight md:text-[1.5rem]">
                 {transcribeOnly
                   ? 'Paste a public video link to transcribe'
                   : isHome
@@ -527,7 +530,7 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
                     : `Paste a public ${platformDefinition?.name} link`}
               </h2>
             </div>
-            <span className="tag tag-accent">
+            <span className="tag tag-accent hidden sm:inline-flex">
               {transcribeOnly ? 'No download' : isHome ? 'Auto-detect' : 'Validated link'}
             </span>
           </div>
@@ -563,18 +566,18 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
                   autoCapitalize="none"
                   spellCheck={false}
                   maxLength={2048}
-                  className="text-input !h-[3.25rem] !pr-[5.2rem] !pl-10"
+                  className="text-input !h-[3.5rem] !rounded-lg !pr-[5.4rem] !pl-10 text-[0.95rem] aria-[invalid=true]:border-warning/70"
                   placeholder={inputPlaceholder}
                   value={url}
                   onChange={(event) => handleUrlChange(event.target.value)}
                   onBlur={() => setTouched(true)}
-                  aria-invalid={Boolean(uiError)}
+                  aria-invalid={Boolean(uiError) || helperIsWarning}
                   aria-describedby={helperId}
                 />
                 <button
                   type="button"
                   onClick={handlePaste}
-                  className="btn btn-secondary btn-sm absolute right-1.5 top-1/2 -translate-y-1/2 !min-h-9"
+                  className="btn btn-secondary btn-sm absolute right-1.5 top-1/2 -translate-y-1/2 !min-h-10 !rounded-md"
                 >
                   <Clipboard className="h-3.5 w-3.5" aria-hidden="true" />
                   Paste
@@ -583,7 +586,7 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
 
               <button
                 type="submit"
-                className="btn btn-primary btn-lg shrink-0 sm:w-auto"
+                className="btn btn-primary btn-lg shrink-0 !rounded-lg sm:w-auto"
                 disabled={busy || Boolean(redirecting) || !url.trim()}
               >
                 {busy ? (

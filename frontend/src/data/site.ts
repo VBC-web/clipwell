@@ -13,7 +13,7 @@ export const SITE = {
   defaultTitle:
     'Clipwell — Download Public Videos from YouTube, TikTok, Instagram & More',
   defaultDescription:
-    'Paste a public video link from YouTube, Instagram, TikTok, Twitch, X, Facebook or Kick. Choose only the formats available, with captions and audio when the source provides them.',
+    'Paste a public video link from YouTube, Instagram, TikTok, Twitch, X, Facebook, Kick or Threads. Choose only the formats available, with captions and audio when the source provides them.',
 } as const;
 
 export const NAV_LINKS = [
