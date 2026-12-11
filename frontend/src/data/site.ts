@@ -4,11 +4,11 @@ export const SITE = {
   tagline: 'Public media, saved cleanly.',
   description:
     'Download public videos, audio and captions from eight major platforms with a clean, privacy-minded downloader.',
-  email: 'hello@clipwell.app',
-  supportEmail: 'support@clipwell.app',
-  privacyEmail: 'privacy@clipwell.app',
-  legalEmail: 'legal@clipwell.app',
-  dmcaEmail: 'dmca@clipwell.app',
+  email: 'hello@clipwell.net',
+  supportEmail: 'support@clipwell.net',
+  privacyEmail: 'privacy@clipwell.net',
+  legalEmail: 'legal@clipwell.net',
+  dmcaEmail: 'dmca@clipwell.net',
   lastUpdated: 'November 7, 2026',
   defaultTitle:
     'Clipwell — Download Public Videos from YouTube, TikTok, Instagram & More',

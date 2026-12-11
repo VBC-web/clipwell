@@ -1,4 +1,4 @@
-const configuredSite = (import.meta.env.PUBLIC_SITE_URL || 'https://clipwell.app').replace(
+const configuredSite = (import.meta.env.PUBLIC_SITE_URL || 'https://clipwell.net').replace(
   /\/+$/,
   '',
 );

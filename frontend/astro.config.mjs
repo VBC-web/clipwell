@@ -4,7 +4,7 @@ import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 
-const site = process.env.PUBLIC_SITE_URL || 'https://clipwell.app';
+const site = process.env.PUBLIC_SITE_URL || 'https://clipwell.net';
 
 export default defineConfig({
   site,

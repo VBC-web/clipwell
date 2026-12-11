@@ -151,7 +151,7 @@ cd frontend && npm run check && npm run build
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PUBLIC_SITE_URL` | `https://clipwell.app` | Canonical URLs, sitemap, Open Graph, JSON-LD |
+| `PUBLIC_SITE_URL` | `https://clipwell.net` | Canonical URLs, sitemap, Open Graph, JSON-LD |
 | `PUBLIC_API_BASE_URL` | `http://127.0.0.1:8000` in dev | API origin. **Empty string means same origin** and is used by the bundled Nginx setup. |
 
 Frontend variables are embedded during `astro build`. Rebuild after changing them.
@@ -362,7 +362,7 @@ Railway can build from `backend/Dockerfile` using `backend/railway.json`. Create
 
 This repository is complete code, but a public deployment still needs operator-specific decisions:
 
-- [ ] Replace the placeholder domain `clipwell.app` and all `@clipwell.app` addresses in `frontend/src/data/site.ts`.
+- [ ] Point `clipwell.net` at the deployment, enable HTTPS, and create the `@clipwell.net` mailboxes used in `frontend/src/data/site.ts`.
 - [ ] Replace the legal name `Clipwell` if it is not your registered business name.
 - [ ] Register a **DMCA designated agent** with the U.S. Copyright Office and update the DMCA page with the registration details and postal address.
 - [ ] Have a qualified lawyer review the Privacy Policy, Terms, Copyright Policy, DMCA Policy and Disclaimer for your jurisdiction and business structure.

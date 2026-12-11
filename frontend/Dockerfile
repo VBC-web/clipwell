@@ -10,7 +10,7 @@ COPY . .
 
 # These are build-time values. The empty API base means "same origin", which is
 # what the bundled Nginx config expects when it proxies /api/ to the backend.
-ARG PUBLIC_SITE_URL=https://clipwell.app
+ARG PUBLIC_SITE_URL=https://clipwell.net
 ARG PUBLIC_API_BASE_URL=""
 ENV PUBLIC_SITE_URL=$PUBLIC_SITE_URL \
     PUBLIC_API_BASE_URL=$PUBLIC_API_BASE_URL
