@@ -296,11 +296,13 @@ Relevant settings:
 ```dotenv
 POT_PROVIDER_URL=http://127.0.0.1:4416
 POT_WARMUP_ENABLED=true
-YOUTUBE_PLAYER_CLIENT=web_safari
+# Leave empty to use yt-dlp's own client order. Setting a single client such as
+# web_safari can fail on videos that only expose formats to other clients.
+YOUTUBE_PLAYER_CLIENT=
 TOKEN_TTL_MINUTES=5
 ```
 
-The default `web_safari` client is the fastest one that still receives PO tokens. If extraction or a download returns no playable formats, the backend retries once with `mweb,tv,web_safari` automatically, so normal links stay fast. Set `YOUTUBE_PLAYER_CLIENT` to an empty value to let yt-dlp choose its own client order. Check `/api/health` for `pot_provider`, `pot_provider_ready`, `node`, `deno` and `transcription` flags, and `/health/pot` (or `/api/health/pot`) for the provider liveness check.
+The empty `YOUTUBE_PLAYER_CLIENT` default lets yt-dlp choose its own client order, which returns the full format list in one request. Pinning a single client (for example `web_safari`) can make some videos fail with no playable formats and forces an expensive second fetch. If extraction or a download still returns no playable formats, the backend retries once with `mweb,tv,web_safari` automatically, so normal links stay fast. Check `/api/health` for `pot_provider`, `pot_provider_ready`, `node`, `deno` and `transcription` flags, and `/health/pot` (or `/api/health/pot`) for the provider liveness check.
 
 ### Download speed
 

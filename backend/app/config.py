@@ -30,9 +30,11 @@ class Settings(BaseSettings):
     # Generate one token at startup so the first visitor does not wait for
     # BotGuard to boot inside the provider.
     pot_warmup_enabled: bool = True
-    # Player clients that cooperate with PO tokens. Override with an empty value
-    # to let yt-dlp pick its own default client order.
-    youtube_player_client: str = "web_safari"
+    # Player clients in priority order. Empty means "use yt-dlp's own default
+    # order", which is both faster and more complete than forcing a single
+    # client: some videos return no playable formats for web_safari and have to
+    # be re-fetched with the fallback list.
+    youtube_player_client: str = ""
     http_proxy: str | None = None
     proxy_url: str | None = None
     use_js_runtime: bool = True

@@ -27,9 +27,8 @@ from .url_policy import PLATFORMS, Platform
 
 logger = logging.getLogger("clipwell.extractor")
 
-# The first client is the fastest and still receives PO tokens. The fallback
-# list is only tried when the fast client cannot read the video, trading speed
-# for resilience.
+# Only used when the normal client order cannot read a video. Broader client
+# sets trade speed for resilience.
 _YOUTUBE_FALLBACK_CLIENTS = "mweb,tv,web_safari"
 _YOUTUBE_RETRY_CODES = {
     "platform_blocked",
@@ -566,9 +565,11 @@ class YtDlpService:
                         + str(self.settings.temp_path / "_no_script_pot"),
                     ]
                 )
-            # The PO-token provider works with the web-based clients. Mobile and
-            # TV clients do not send PO tokens and are the ones that trip the
-            # "confirm you're not a bot" wall on datacenter IPs.
+            # By default let yt-dlp choose its own client order: it currently
+            # prefers the TV/visionOS clients, which return every format in one
+            # request without a bot check. Forcing ``web_safari`` makes some
+            # videos fail with "Requested format is not available", costing a
+            # full second fetch. Operators can still pin clients explicitly.
             players = (player_client or self.settings.youtube_player_client or "").strip()
             if players:
                 args.extend(["--extractor-args", f"youtube:player_client={players}"])
@@ -673,6 +674,11 @@ class YtDlpService:
                 "The platform took too long to respond. Try again in a moment.",
                 status_code=504,
             ) from None
+        except asyncio.CancelledError:
+            # A hedged request lost the race; make sure its yt-dlp child does
+            # not keep running in the background.
+            await self._terminate(process)
+            raise
 
         elapsed = time.monotonic() - started
         stderr_text = stderr.decode("utf-8", "replace")
@@ -710,6 +716,57 @@ class YtDlpService:
             )
         return info
 
+    async def _run_json_hedged(
+        self,
+        url: str,
+        platform: Platform,
+        primary_args: list[str] | None = None,
+        fallback_args: list[str] | None = None,
+        head_start: float = 4.0,
+    ) -> dict[str, Any]:
+        """Race a second extraction when the first one is unusually slow.
+
+        Some platforms resolve the same post through several interchangeable
+        API hosts. Waiting for a stalled host to hit the socket timeout costs
+        the visitor half a minute. Start the alternate host after a short head
+        start, return whichever answer arrives first, and stop the loser.
+        """
+
+        primary = asyncio.create_task(
+            self._run_json(url, platform, extra_args=primary_args)
+        )
+        tasks: list[asyncio.Task[dict[str, Any]]] = [primary]
+        try:
+            done, _ = await asyncio.wait({primary}, timeout=head_start)
+            if primary in done:
+                return primary.result()
+
+            fallback = asyncio.create_task(
+                self._run_json(url, platform, extra_args=fallback_args)
+            )
+            tasks.append(fallback)
+
+            errors: list[AppError] = []
+            while True:
+                done, pending = await asyncio.wait(
+                    tasks, return_when=asyncio.FIRST_COMPLETED
+                )
+                for task in done:
+                    try:
+                        return task.result()
+                    except AppError as exc:
+                        errors.append(exc)
+                if not pending:
+                    # Every attempt failed. Surface the primary error so the
+                    # message matches the URL the visitor pasted.
+                    raise errors[0]
+                tasks = list(pending)
+        finally:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
     async def extract(self, url: str, platform: Platform) -> Extraction:
         import time as _t
         _key = f"{platform.value}:{url}"
@@ -721,18 +778,16 @@ class YtDlpService:
         youtube_client: str | None = None
         if platform == Platform.TIKTOK:
             # Keep TikTok on the same yt-dlp extraction path as every platform.
-            # Retry with an alternate API host only when the first attempt times out.
-            try:
-                info = await self._run_json(url, platform, timeout=self.settings.extract_timeout_seconds)
-            except AppError as exc:
-                if exc.code != "extract_timeout":
-                    raise
-                info = await self._run_json(
-                    url,
-                    platform,
-                    timeout=self.settings.extract_timeout_seconds,
-                    extra_args=["--extractor-args", "tiktok:api_hostname=api16-normal-c-useast1a.tiktokv.com"],
-                )
+            # If the first API host stalls, start the alternate host after a
+            # short head start instead of waiting for the socket timeout.
+            info = await self._run_json_hedged(
+                url,
+                platform,
+                fallback_args=[
+                    "--extractor-args",
+                    "tiktok:api_hostname=api16-normal-c-useast1a.tiktokv.com",
+                ],
+            )
         elif platform == Platform.YOUTUBE:
             try:
                 info = await self._run_json(url, platform)

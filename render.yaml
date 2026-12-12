@@ -20,8 +20,8 @@ services:
         value: http://127.0.0.1:4416
       - key: TOKEN_TTL_MINUTES
         value: "5"
-      - key: YOUTUBE_PLAYER_CLIENT
-        value: web_safari
+      # YOUTUBE_PLAYER_CLIENT is intentionally unset: yt-dlp's own client order
+      # is faster and returns more formats than pinning web_safari.
       - key: TEMP_DIR
         value: /tmp/clipwell-api
       - key: MAX_FILE_SIZE_MB

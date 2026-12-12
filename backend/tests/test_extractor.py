@@ -169,9 +169,18 @@ def test_youtube_uses_po_token_provider_and_client_order(base_settings) -> None:
     assert any(
         arg.startswith("youtubepot-bgutilscript:server_home=") for arg in platform_args
     )
-    # The default client is the fast one; broader clients are only used as a fallback.
-    assert "youtube:player_client=web_safari" in platform_args
+    # yt-dlp's own client order is the default: forcing one client can return
+    # no playable formats and forces an expensive second fetch.
+    assert not any(arg.startswith("youtube:player_client=") for arg in platform_args)
     assert _YOUTUBE_FALLBACK_CLIENTS == "mweb,tv,web_safari"
+
+    # An explicit override is still honoured when an operator sets it.
+    overridden = service._platform_args(
+        "https://www.youtube.com/watch?v=abcdefghijk",
+        Platform.YOUTUBE,
+        player_client="web_safari",
+    )
+    assert "youtube:player_client=web_safari" in overridden
 
     # Other platforms must not receive YouTube-only extractor arguments.
     tiktok_args = service._platform_args(
@@ -347,5 +356,56 @@ def test_warm_pot_provider_reports_failure(base_settings) -> None:
     service = YtDlpService(settings)
     assert asyncio.run(service.warm_pot_provider(timeout=1)) is False
     assert service.pot_provider_ready is False
+
+
+def test_hedged_extraction_returns_fast_primary(base_settings, monkeypatch) -> None:
+    service = YtDlpService(base_settings)
+    calls: list[list[str] | None] = []
+
+    async def fake_run(url, platform=None, timeout=None, extra_args=None, player_client=None):
+        calls.append(extra_args)
+        return {"id": "primary"}
+
+    monkeypatch.setattr(service, "_run_json", fake_run)
+    info = asyncio.run(
+        service._run_json_hedged(
+            "https://www.tiktok.com/@creator/video/1",
+            Platform.TIKTOK,
+            fallback_args=["fallback"],
+            head_start=0.2,
+        )
+    )
+
+    assert info["id"] == "primary"
+    # The healthy host answers before the head start elapses, so no duplicate
+    # request is made.
+    assert calls == [None]
+
+
+def test_hedged_extraction_uses_fallback_when_primary_stalls(
+    base_settings, monkeypatch
+) -> None:
+    service = YtDlpService(base_settings)
+    calls: list[list[str] | None] = []
+
+    async def fake_run(url, platform=None, timeout=None, extra_args=None, player_client=None):
+        calls.append(extra_args)
+        if extra_args is None:
+            await asyncio.sleep(5)
+            return {"id": "slow"}
+        return {"id": "fast"}
+
+    monkeypatch.setattr(service, "_run_json", fake_run)
+    info = asyncio.run(
+        service._run_json_hedged(
+            "https://www.tiktok.com/@creator/video/1",
+            Platform.TIKTOK,
+            fallback_args=["fallback"],
+            head_start=0.05,
+        )
+    )
+
+    assert info["id"] == "fast"
+    assert calls == [None, ["fallback"]]
 
 
