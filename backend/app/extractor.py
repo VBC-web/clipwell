@@ -42,6 +42,8 @@ _PROGRESS_RE = re.compile(r"\[download\]\s+(\d{1,3}(?:\.\d+)?)%")
 _LANG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,34}$")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _MEDIA_EXT_RE = re.compile(r"^[a-z0-9]{1,6}$")
+# Throwaway binding used only for the startup warmup token.
+_POT_WARMUP_BINDING = "clipwell-warmup"
 
 _ERROR_RULES: list[tuple[re.Pattern[str], str, str, int]] = [
     (
@@ -64,6 +66,14 @@ _ERROR_RULES: list[tuple[re.Pattern[str], str, str, int]] = [
         "or cookies, so this public link cannot be read right now. Try again later or use the "
         "platform's own download option.",
         502,
+    ),
+    (
+        # A PO-token timeout is a provider problem, not evidence that the video
+        # is blocked, so it must be checked before the generic bgutil rule.
+        re.compile(r"timed out|timeout", re.I),
+        "extract_timeout",
+        "The platform took too long to respond. Try again in a moment.",
+        504,
     ),
     (
         # The bgutil provider is the only access-token source. If it is down,
@@ -114,12 +124,6 @@ _ERROR_RULES: list[tuple[re.Pattern[str], str, str, int]] = [
         "unavailable",
         "That post is unavailable. It may have been deleted, made private or moved.",
         422,
-    ),
-    (
-        re.compile(r"timed out|timeout", re.I),
-        "extract_timeout",
-        "The platform took too long to respond. Try again in a moment.",
-        504,
     ),
     (
         re.compile(r"ffmpeg (?:is )?not (?:found|installed)|ffprobe", re.I),
@@ -368,6 +372,7 @@ class YtDlpService:
         self._node = _resolve_node()
         self._extract_cache: dict[str, tuple[float, 'Extraction']] = {}
         self._extract_cache_ttl = getattr(settings, 'extract_cache_ttl_seconds', 300)
+        self._pot_ready: bool | None = None
         if self._command is None:
             logger.error(
                 "yt-dlp is not available. Install it or set YTDLP_PATH to a working executable."
@@ -419,6 +424,7 @@ class YtDlpService:
             }
 
         healthy = status_code == 200 and isinstance(payload, dict)
+        self._pot_ready = healthy
         return {
             "status": "ok" if healthy else "fail",
             "provider": base_url,
@@ -430,6 +436,52 @@ class YtDlpService:
     @property
     def available(self) -> bool:
         return self._command is not None
+
+    @property
+    def pot_provider_ready(self) -> bool | None:
+        """Last known provider reachability, or None before the first probe."""
+
+        return self._pot_ready
+
+    async def warm_pot_provider(self, timeout: float = 45.0) -> bool:
+        """Generate one throwaway token so the first visitor does not pay for it.
+
+        bgutil boots BotGuard lazily. On a fresh container the first
+        ``/get_pot`` call can take longer than yt-dlp's 20s provider timeout,
+        which surfaces to the user as a bot-check failure on a perfectly valid
+        link. Asking for a token at startup moves that cost off the critical
+        path.
+        """
+
+        base_url = (self.settings.pot_provider_url or "").rstrip("/")
+        if not base_url:
+            return False
+
+        def request_token() -> bool:
+            payload = json.dumps({"content_binding": _POT_WARMUP_BINDING}).encode()
+            request = urllib.request.Request(
+                f"{base_url}/get_pot",
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                status_code = response.status
+                body = json.loads(response.read(8192).decode("utf-8", "replace"))
+            return status_code == 200 and isinstance(body.get("poToken"), str)
+
+        try:
+            warmed = await asyncio.to_thread(request_token)
+        except Exception as exc:
+            logger.warning("POT provider warmup failed: %s", exc)
+            warmed = False
+
+        self._pot_ready = warmed
+        return warmed
+
+    async def refresh_pot_ready(self) -> bool:
+        result = await self.check_pot_provider(timeout=4.0)
+        return result.get("status") == "ok"
 
     @property
     def ffmpeg_available(self) -> bool:
@@ -501,6 +553,17 @@ class YtDlpService:
                     [
                         "--extractor-args",
                         f"youtubepot-bgutilhttp:base_url={self.settings.pot_provider_url}",
+                        # The pip package also ships the "script" providers,
+                        # which spawn Deno at startup to check their version.
+                        # That check has a hard 15s timeout and, on a cold
+                        # machine, blows past it and fails the whole extraction
+                        # with a fake bot-check error. The HTTP provider above
+                        # is the supported path, so point the script providers
+                        # at a path that cannot exist: yt-dlp then marks them
+                        # unavailable instantly instead of probing Deno.
+                        "--extractor-args",
+                        "youtubepot-bgutilscript:server_home="
+                        + str(self.settings.temp_path / "_no_script_pot"),
                     ]
                 )
             # The PO-token provider works with the web-based clients. Mobile and

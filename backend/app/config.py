@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     ffmpeg_location: str | None = None
     temp_dir: str | None = None
     pot_provider_url: str | None = "http://127.0.0.1:4416"
+    # Generate one token at startup so the first visitor does not wait for
+    # BotGuard to boot inside the provider.
+    pot_warmup_enabled: bool = True
     # Player clients that cooperate with PO tokens. Override with an empty value
     # to let yt-dlp pick its own default client order.
     youtube_player_client: str = "web_safari"

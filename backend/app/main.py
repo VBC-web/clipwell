@@ -147,6 +147,7 @@ async def health(request: Request) -> dict[str, Any]:
         "deno": getattr(service, "deno_available", False),
         "node": getattr(service, "node_available", False),
         "pot_provider": getattr(service, "pot_provider_configured", False),
+        "pot_provider_ready": getattr(service, "pot_provider_ready", None),
         "transcription": bool(transcriber and transcriber.available),
         "whisper_model": transcriber.model_name if transcriber else None,
     }
@@ -494,12 +495,48 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     logger.exception("Temporary file cleanup failed")
 
         cleaner = asyncio.create_task(clean_periodically(), name="clipwell-cleanup")
+
+        async def keep_pot_ready() -> None:
+            """Warm the PO-token provider, then keep its status fresh.
+
+            The first bgutil token is expensive (BotGuard boots lazily), so
+            paying for it at startup keeps the first visitor from hitting
+            yt-dlp's 20s provider timeout.
+            """
+
+            if not service.pot_provider_configured or not settings.pot_warmup_enabled:
+                return
+            for delay in (0, 2, 5, 10):
+                if delay:
+                    try:
+                        await asyncio.wait_for(stop.wait(), timeout=delay)
+                        return
+                    except asyncio.TimeoutError:
+                        pass
+                if await service.warm_pot_provider():
+                    logger.info("POT provider warmed up")
+                    break
+            else:
+                logger.warning(
+                    "POT provider did not warm up; the first YouTube request may be slower"
+                )
+            while not stop.is_set():
+                try:
+                    await asyncio.wait_for(stop.wait(), timeout=60)
+                except asyncio.TimeoutError:
+                    pass
+                if stop.is_set():
+                    break
+                await service.refresh_pot_ready()
+
+        pot_worker = asyncio.create_task(keep_pot_ready(), name="clipwell-pot-warmup")
         try:
             yield
         finally:
             stop.set()
             cleaner.cancel()
-            await asyncio.gather(cleaner, return_exceptions=True)
+            pot_worker.cancel()
+            await asyncio.gather(cleaner, pot_worker, return_exceptions=True)
             await jobs.shutdown()
             await transcriptions.shutdown()
             logger.info("Clipwell API stopped")

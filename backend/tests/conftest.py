@@ -149,6 +149,7 @@ def base_settings(tmp_path: Path, fake_ytdlp: Path) -> Settings:
         temp_dir=str(tmp_path / "temp"),
         ytdlp_path=str(fake_ytdlp),
         ffmpeg_location=str(ffmpeg),
+        pot_warmup_enabled=False,
         max_concurrent_jobs=2,
         max_pending_jobs=5,
         max_media_records=50,

@@ -34,6 +34,10 @@ from app.url_policy import Platform
             "ERROR: [youtube] abc: Requested format is not available",
             "unsupported_media",
         ),
+        (
+            "ERROR: [youtube] abc: bgutil script provider timed out after 15.0 seconds",
+            "extract_timeout",
+        ),
     ],
 )
 def test_ytdlp_errors_map_to_client_safe_messages(stderr: str, expected_code: str) -> None:
@@ -160,6 +164,11 @@ def test_youtube_uses_po_token_provider_and_client_order(base_settings) -> None:
     )
     assert "--extractor-args" in platform_args
     assert "youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416" in platform_args
+    # The HTTP provider is the only supported path; the packaged script
+    # providers must be pointed away so yt-dlp never spawns Deno to check them.
+    assert any(
+        arg.startswith("youtubepot-bgutilscript:server_home=") for arg in platform_args
+    )
     # The default client is the fast one; broader clients are only used as a fallback.
     assert "youtube:player_client=web_safari" in platform_args
     assert _YOUTUBE_FALLBACK_CLIENTS == "mweb,tv,web_safari"
@@ -289,4 +298,54 @@ def test_youtube_download_uses_cached_info(tmp_path, base_settings) -> None:
     assert result.name == "media.mp4"
     assert result.read_bytes() == b"cached-video"
     assert not (tmp_path / "cached-work" / "source.info.json").exists()
+
+
+def test_warm_pot_provider_generates_a_token(base_settings) -> None:
+    import http.server
+    import json
+    import threading
+
+    seen: list[dict[str, Any]] = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self) -> None:  # noqa: N802 - stdlib naming
+            length = int(self.headers.get("Content-Length", "0"))
+            seen.append({"path": self.path, "body": json.loads(self.rfile.read(length))})
+            payload = json.dumps({"poToken": "warm-token"}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, *args: Any) -> None:
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        settings = base_settings.model_copy(
+            update={"pot_provider_url": f"http://127.0.0.1:{server.server_port}"}
+        )
+        service = YtDlpService(settings)
+        assert service.pot_provider_ready is None
+        assert asyncio.run(service.warm_pot_provider(timeout=5)) is True
+        assert service.pot_provider_ready is True
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+
+    assert seen and seen[0]["path"] == "/get_pot"
+    assert seen[0]["body"]["content_binding"] == "clipwell-warmup"
+
+
+def test_warm_pot_provider_reports_failure(base_settings) -> None:
+    settings = base_settings.model_copy(
+        update={"pot_provider_url": "http://127.0.0.1:9"}
+    )
+    service = YtDlpService(settings)
+    assert asyncio.run(service.warm_pot_provider(timeout=1)) is False
+    assert service.pot_provider_ready is False
+
 

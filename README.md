@@ -289,15 +289,18 @@ $env:TOKEN_TTL_MINUTES="5"; node build/main.js --host 127.0.0.1 --port 4416
 
 Tokens and VisitorData are cached by the provider for five minutes, so ordinary browsing does not mint a new token for every request. A proof-of-origin token makes datacenter traffic look more like a real browser session, but it does not bypass IP-based login walls. Clipwell does not attach cookies, accounts or sessions; if YouTube still returns a bot check after the token provider is healthy, the link cannot be read from this server.
 
+The first token is expensive because the provider boots BotGuard lazily. On startup the backend therefore requests one throwaway token (`POT_WARMUP_ENABLED`, default `true`) and keeps retrying for a few seconds, so the first visitor does not pay that cost — or hit yt-dlp's 20-second provider timeout. It also points yt-dlp's bundled *script* token providers at a path that cannot exist: only the HTTP provider is supported, and disabling the script variants stops yt-dlp from spawning Deno to version-check them on every cold request.
+
 Relevant settings:
 
 ```dotenv
 POT_PROVIDER_URL=http://127.0.0.1:4416
+POT_WARMUP_ENABLED=true
 YOUTUBE_PLAYER_CLIENT=web_safari
 TOKEN_TTL_MINUTES=5
 ```
 
-The default `web_safari` client is the fastest one that still receives PO tokens. If extraction or a download returns no playable formats, the backend retries once with `mweb,tv,web_safari` automatically, so normal links stay fast. Set `YOUTUBE_PLAYER_CLIENT` to an empty value to let yt-dlp choose its own client order. Check `/api/health` for `pot_provider`, `node`, `deno` and `transcription` flags, and `/health/pot` (or `/api/health/pot`) for the provider liveness check.
+The default `web_safari` client is the fastest one that still receives PO tokens. If extraction or a download returns no playable formats, the backend retries once with `mweb,tv,web_safari` automatically, so normal links stay fast. Set `YOUTUBE_PLAYER_CLIENT` to an empty value to let yt-dlp choose its own client order. Check `/api/health` for `pot_provider`, `pot_provider_ready`, `node`, `deno` and `transcription` flags, and `/health/pot` (or `/api/health/pot`) for the provider liveness check.
 
 ### Download speed
 
