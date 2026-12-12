@@ -57,6 +57,8 @@ def test_hostname_detection_is_not_substring_based() -> None:
         "https://www.youtube.com/@channel",
         "https://www.twitch.tv/somechannel",
         "https://x.com/creator",
+        # Threads video is not supported by yt-dlp, so the site does not accept it.
+        "https://www.threads.com/@creator/post/ABC123",
     ],
 )
 def test_non_media_or_unsafe_urls_are_rejected(url: str) -> None:

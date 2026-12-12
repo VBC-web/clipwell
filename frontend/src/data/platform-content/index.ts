@@ -2,7 +2,6 @@ import type { PlatformKey } from '../../lib/platforms';
 import { facebook } from './facebook';
 import { instagram } from './instagram';
 import { kick } from './kick';
-import { threads } from './threads';
 import { tiktok } from './tiktok';
 import { twitch } from './twitch';
 import { twitter } from './twitter';
@@ -19,7 +18,6 @@ export const PLATFORM_CONTENT: Record<PlatformKey, PlatformContent> = {
   kick,
   twitch,
   twitter,
-  threads,
 };
 
 export const PLATFORM_CONTENT_LIST = [
@@ -30,5 +28,4 @@ export const PLATFORM_CONTENT_LIST = [
   kick,
   twitch,
   twitter,
-  threads,
 ];

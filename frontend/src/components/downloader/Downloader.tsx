@@ -705,7 +705,7 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
             <p className="mt-1 text-xs leading-relaxed text-danger/90">{uiError.message}</p>
             {uiError.code === 'unsupported' && (
               <p className="mt-2 text-xs text-danger/80">
-                Supported sites: Instagram, Facebook, YouTube, TikTok, Kick, Twitch, X and Threads.
+                Supported sites: Instagram, Facebook, YouTube, TikTok, Kick, Twitch and X.
               </p>
             )}
             <button

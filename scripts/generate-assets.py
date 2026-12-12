@@ -143,7 +143,7 @@ def make_og():
 
     draw.multiline_text(
         (margin, 374 * scale),
-        "Public video, audio and captions from eight\nmajor platforms. Real formats only.",
+        "Public video, audio and captions from seven\nmajor platforms. Real formats only.",
         font=font(SANS, 24 * scale),
         fill=SOFT,
         spacing=12 * scale,
@@ -291,7 +291,7 @@ def make_og():
     draw.line((margin, footer_y, width * scale - margin, footer_y), fill=LINE, width=1 * scale)
     draw.text(
         (margin, footer_y + 18 * scale),
-        "YouTube  ·  Instagram  ·  TikTok  ·  Twitch  ·  X  ·  Facebook  ·  Kick  ·  Threads",
+        "YouTube  ·  Instagram  ·  TikTok  ·  Twitch  ·  X  ·  Facebook  ·  Kick",
         font=font(SANS_SEMIBOLD, 13 * scale),
         fill=MUTED,
     )
