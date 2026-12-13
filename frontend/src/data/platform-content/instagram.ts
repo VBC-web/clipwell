@@ -63,7 +63,7 @@ export const instagram: PlatformContent = {
     {
       problem: 'The page keeps asking you to open the app',
       solution:
-        'Use Instagram’s Copy link action instead of copying the address from the app’s browser preview. App share URLs (instagram.com/share/…) cannot be read from a server, so open the post in a browser first, then copy its address.',
+        'Use Instagram’s Copy link action instead of copying the address from the app’s browser preview. App share URLs (instagram.com/share/…) are followed to the post automatically, so paste them as they are — if one has expired, copy the link again from the post itself.',
     },
   ],
   faqs: [
@@ -96,12 +96,12 @@ export const instagram: PlatformContent = {
   article: {
     title: 'How to download an Instagram Reel without copying the wrong link',
     intro:
-      'Most failed Instagram downloads start with the wrong URL. Instagram has profile links, post links, story links, highlight links and app share links, and only some of them identify a single public video that a server can read. Knowing which one you have saves a lot of trial and error.',
+      'Most failed Instagram downloads start with the wrong URL. Instagram has profile links, post links, story links, highlight links and app share links, and only some of them identify a single public video. Knowing which one you have saves a lot of trial and error.',
     sections: [
       {
         heading: 'What a useful Instagram link contains',
         body: [
-          'A public Reel link includes a short post code after /reel/, /reels/ or /p/. A feed video uses /p/ or /tv/. The app’s Copy link button sometimes produces a short instagram.com/share/ address instead: those pages resolve their target inside the app and expose no video to a server, so Clipwell cannot read them. Open the post in a browser and copy the address from the address bar instead.',
+          'A public Reel link includes a short post code after /reel/, /reels/ or /p/. A feed video uses /p/ or /tv/. The app’s Copy link button sometimes produces a short instagram.com/share/ address instead: Clipwell follows that redirect to the post for you, so you can paste it exactly as it is. If the message says the share link has expired, open the post in a browser and copy the address from the address bar instead.',
           'The distinction matters because Clipwell works on one post at a time. A profile URL does not say which video you mean. A story URL may only be available to a logged-in viewer. Selecting Copy link from the individual post is the most reliable route.',
         ],
       },

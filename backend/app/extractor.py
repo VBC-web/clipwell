@@ -233,6 +233,34 @@ def _has_playable_formats(info: dict[str, Any]) -> bool:
     return bool(info.get("url"))
 
 
+def _unwrap_single_post(info: dict[str, Any], url: str) -> dict[str, Any]:
+    """Collapse a one-post playlist into the single post the visitor pasted.
+
+    Multi-photo and multi-video tweets come back as a playlist whose entries
+    all share the pasted status URL. Refusing those as "playlists" would reject
+    ordinary posts, so the first media item is served instead. A real playlist
+    (channel pages, ``list=`` links) has one distinct URL per entry and is left
+    alone for the caller to reject.
+    """
+
+    if info.get("_type") != "playlist":
+        return info
+    entries = [entry for entry in (info.get("entries") or []) if isinstance(entry, dict)]
+    if not entries:
+        return info
+
+    target = url.split("?", 1)[0].rstrip("/")
+    if not all((entry.get("webpage_url") or "").split("?", 1)[0].rstrip("/") == target for entry in entries):
+        return info
+    chosen = dict(entries[0])
+    if not chosen.get("formats") and not chosen.get("url"):
+        # Nothing playable in the first item: refusing is clearer than an
+        # empty format list.
+        return info
+    chosen.setdefault("webpage_url", url)
+    return chosen
+
+
 def _command_for_path(path: str) -> list[str]:
     lower = path.lower()
     if lower.endswith(".py"):
@@ -579,6 +607,12 @@ class YtDlpService:
             args.extend(["--add-headers", "Referer: https://www.tiktok.com/"])
         elif is_twitter:
             args.extend(["--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"])
+            # A tweet with several photos or videos is returned by yt-dlp as a
+            # playlist with one entry per media item, all under the one status
+            # URL. The visitor pasted a single post, so take its first item
+            # during extraction and download. For an ordinary one-media tweet
+            # this option is a no-op.
+            args.extend(["--playlist-items", "1"])
         return args
 
     def _env(self) -> dict[str, str]:
@@ -708,6 +742,10 @@ class YtDlpService:
 
         if not isinstance(info, dict):
             raise AppError("extract_failed", "The platform returned an unexpected response.", 502)
+        # A multi-photo or multi-video post arrives as a playlist whose entries
+        # all point at the one pasted URL. Collapse it before the playlist
+        # guard below, or ordinary posts would be refused as playlists.
+        info = _unwrap_single_post(info, url)
         if info.get("_type") == "playlist" or info.get("entries"):
             raise AppError(
                 "playlist_unsupported",
@@ -808,6 +846,8 @@ class YtDlpService:
                 youtube_client = _YOUTUBE_FALLBACK_CLIENTS
         else:
             info = await self._run_json(url, platform)
+
+        info = _unwrap_single_post(info, url)
 
         # YouTube's fastest web client occasionally returns a page without
         # playable formats (SABR-only experiments). Retry with a broader client

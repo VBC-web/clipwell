@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import re
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from enum import Enum
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from .errors import AppError
 
@@ -79,11 +82,11 @@ def _not_media(platform: Platform, hint: str) -> AppError:
 
 
 def _looks_like_instagram(path: str) -> bool:
-    # `share` is deliberately absent: instagram.com/share/<code> pages resolve
-    # their target in app JavaScript only, expose no video URL to a server, and
-    # yt-dlp's Instagram extractor skips them too, so accepting them would just
-    # fail later with a confusing message.
-    return bool(re.match(r"^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:p|reel|reels|tv)/", path, re.I))
+    # `share` is accepted because the API resolves it first: the app's Copy
+    # link button hands out instagram.com/share/<code>, and that path answers
+    # a plain HTTP client with one 302 to the real /p/ or /reel/ URL. Keep in
+    # sync with looksLikeInstagram in the frontend.
+    return bool(re.match(r"^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:p|reel|reels|tv|share)/", path, re.I))
 
 
 def _looks_like_facebook(url) -> bool:
@@ -149,7 +152,7 @@ def _looks_like_twitter(path: str) -> bool:
 
 
 _NOT_MEDIA_HINTS = {
-    Platform.INSTAGRAM: "Use the direct link to a public Reel, feed video or IGTV post. Instagram app share links (instagram.com/share/…) do not expose a video stream, and profile and story links are not supported.",
+    Platform.INSTAGRAM: "Use the direct link to a public Reel, feed video or IGTV post. App share links (instagram.com/share/…) are followed automatically; profile and story links are not supported.",
     Platform.FACEBOOK: "Use the direct link to a public Facebook video, reel or Watch page.",
     Platform.YOUTUBE: "Use a link to one video or Short. Channel and playlist pages are not supported.",
     Platform.TIKTOK: "Use a public TikTok video link or share link. Photo posts and profile links are not supported.",
@@ -238,3 +241,104 @@ def validate_url(raw: str, expected_platform: Platform | None = None) -> Validat
         )
 
     return ValidatedUrl(url=normalized, platform=platform, hostname=host)
+
+
+# --- Instagram app share links -------------------------------------------
+# The app's Copy link action hands out instagram.com/share/<code>, which says
+# nothing about the post itself. Instagram answers a plain HTTP client with a
+# single 302 to the real /p/ or /reel/ address, so the link is walked here
+# before extraction instead of being refused up front.
+
+_INSTAGRAM_HOSTS = frozenset(
+    {"instagram.com", "www.instagram.com", "m.instagram.com", "instagr.am", "www.instagr.am"}
+)
+_SHARE_TIMEOUT_SECONDS = 8.0
+_SHARE_MAX_HOPS = 5
+_SHARE_USER_AGENT = (
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 "
+    "(KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
+)
+_SHARE_EXPIRED = (
+    "That Instagram share link has expired or no longer points at a post. "
+    "In the Instagram app, open the post and tap Copy link again."
+)
+_SHARE_FAILED = (
+    "Clipwell could not open that Instagram share link right now. "
+    "Try again in a moment, or paste the post's own link instead."
+)
+
+
+def is_instagram_share(url: str) -> bool:
+    try:
+        path = urlsplit(url).path
+    except ValueError:
+        return False
+    return bool(re.match(r"^/(?:[a-z]{2}(?:-[a-z]{2})?/)?share/", path, re.I))
+
+
+class _StopRedirect(urllib.request.HTTPRedirectHandler):
+    """Hand the redirect back instead of following it, so each hop is inspected."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001 - urllib signature
+        return None
+
+
+def _follow_share_link(url: str) -> str:
+    """Walk an instagram.com/share/… link to the post it points at."""
+
+    opener = urllib.request.build_opener(_StopRedirect())
+    current = url
+    for _ in range(_SHARE_MAX_HOPS):
+        request = urllib.request.Request(
+            current,
+            headers={
+                "User-Agent": _SHARE_USER_AGENT,
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+        )
+        try:
+            with opener.open(request, timeout=_SHARE_TIMEOUT_SECONDS) as response:
+                status = getattr(response, "status", 200)
+                location = None
+        except urllib.error.HTTPError as exc:
+            # Redirects are disabled above, so a 3xx lands here with its target.
+            status = exc.code
+            location = exc.headers.get("Location") if exc.headers else None
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise AppError("share_unresolved", _SHARE_FAILED, status_code=502) from exc
+
+        if status in {301, 302, 303, 307, 308} and location:
+            nxt = urlsplit(urljoin(current, location))
+            if nxt.scheme not in {"http", "https"} or (nxt.hostname or "").lower() not in _INSTAGRAM_HOSTS:
+                # Never follow a share link off Instagram, whatever it claims.
+                raise AppError(
+                    "share_unresolved",
+                    "That Instagram share link points away from Instagram, so it was not followed.",
+                    status_code=422,
+                )
+            current = urlunsplit((nxt.scheme, nxt.netloc, nxt.path, nxt.query, ""))
+            continue
+        break
+
+    return current
+
+
+async def resolve_instagram_share(validated: ValidatedUrl) -> ValidatedUrl:
+    """Turn a share link into the post URL it redirects to, or explain why not."""
+
+    final = await asyncio.to_thread(_follow_share_link, validated.url)
+    if final.rstrip("/") == validated.url.rstrip("/") or is_instagram_share(final):
+        raise AppError("share_unresolved", _SHARE_EXPIRED, status_code=422)
+    try:
+        path = urlsplit(final).path or "/"
+    except ValueError:
+        raise AppError("share_unresolved", _SHARE_EXPIRED, status_code=422) from None
+    if not _looks_like_instagram(path):
+        raise AppError(
+            "share_unresolved",
+            "That Instagram share link did not open a post. Open the post in the "
+            "Instagram app and tap Copy link again.",
+            status_code=422,
+        )
+    return validate_url(final)

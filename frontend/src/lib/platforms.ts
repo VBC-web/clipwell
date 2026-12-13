@@ -60,7 +60,7 @@ export const PLATFORMS: Record<PlatformKey, PlatformDefinition> = {
     hostname: 'tiktok.com',
     colorClass: 'platform-color-tiktok',
     inputPlaceholder: 'https://www.tiktok.com/@creator/video/…',
-    homeNote: 'Public Reels, feed videos and IGTV',
+    homeNote: 'Public Reels, feed videos, IGTV and share links',
   },
   kick: {
     key: 'kick',
@@ -207,10 +207,10 @@ export function normalizeUrlInput(raw: string): UrlCheck {
 }
 
 function looksLikeInstagram(path: string): boolean {
-  // `share` is excluded on purpose: instagram.com/share/<code> resolves its
-  // target in app JavaScript only, so the backend can never read a video from
-  // it. Keep in sync with _looks_like_instagram in the API.
-  return /^\/(?:[a-z]{2}\/)?(?:p|reel|reels|tv)\//i.test(path);
+  // `share` is included because the API follows the app's share redirect to
+  // the real post before extracting it. Keep in sync with
+  // _looks_like_instagram in the API.
+  return /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:p|reel|reels|tv|share)\//i.test(path);
 }
 
 function looksLikeFacebook(url: URL): boolean {
@@ -278,7 +278,7 @@ export function validateContentUrl(
     case 'instagram':
       isMediaCandidate = looksLikeInstagram(url.pathname);
       hint =
-        'Use the direct link to a public Reel, feed video or IGTV post. Instagram app share links (instagram.com/share/…) do not expose a video stream, and profile and story links are not supported.';
+        'Use the direct link to a public Reel, feed video or IGTV post. App share links (instagram.com/share/…) are followed automatically; profile and story links are not supported.';
       break;
     case 'facebook':
       isMediaCandidate = looksLikeFacebook(url);

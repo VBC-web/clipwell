@@ -1,11 +1,18 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from app.extractor import _YOUTUBE_FALLBACK_CLIENTS, YtDlpService, _classify_error
+from app.extractor import (
+    _YOUTUBE_FALLBACK_CLIENTS,
+    YtDlpService,
+    _classify_error,
+    _unwrap_single_post,
+)
 from app.errors import AppError
 from app.formats import OptionPlan
 from app.url_policy import Platform
@@ -47,6 +54,85 @@ def test_ytdlp_errors_map_to_client_safe_messages(stderr: str, expected_code: st
     assert "ERROR" not in error.message
     assert "--cookies" not in error.message
     assert "PoTokenProviderError" not in error.message
+
+
+def test_multi_media_tweet_collapses_to_its_first_item() -> None:
+    """A tweet with several photos/videos arrives as a playlist of one status."""
+    url = "https://x.com/creator/status/1234567890"
+    playlist = {
+        "_type": "playlist",
+        "entries": [
+            {"id": "1", "webpage_url": url, "formats": [{"url": "https://video.twimg.com/1.mp4"}]},
+            {"id": "2", "webpage_url": url, "formats": [{"url": "https://video.twimg.com/2.mp4"}]},
+        ],
+    }
+    info = _unwrap_single_post(playlist, url)
+    assert info["id"] == "1"
+    assert info["formats"][0]["url"].endswith("1.mp4")
+
+
+def test_real_playlists_are_left_untouched() -> None:
+    playlist = {
+        "_type": "playlist",
+        "entries": [
+            {"webpage_url": "https://youtu.be/aaa"},
+            {"webpage_url": "https://youtu.be/bbb"},
+        ],
+    }
+    assert _unwrap_single_post(playlist, "https://www.youtube.com/playlist?list=PL1") is playlist
+
+
+def test_twitter_download_asks_for_only_the_first_media_item(base_settings) -> None:
+    service = YtDlpService(base_settings)
+    args = service._platform_args("https://x.com/creator/status/1234567890", Platform.TWITTER)
+    assert args[args.index("--playlist-items") + 1] == "1"
+    assert "--playlist-items" not in service._platform_args(
+        "https://www.instagram.com/p/abc123/", Platform.INSTAGRAM
+    )
+
+
+def test_extract_serves_the_first_item_of_a_carousel_tweet(
+    monkeypatch, base_settings, media_info: dict[str, Any]
+) -> None:
+    service = YtDlpService(base_settings)
+    url = "https://x.com/creator/status/1234567890"
+    playlist = {
+        "_type": "playlist",
+        "entries": [
+            dict(media_info, id="1", title="First photo", webpage_url=url),
+            dict(media_info, id="2", title="Second photo", webpage_url=url),
+        ],
+    }
+
+    async def fake_run_json(request_url: str, platform: Platform | None = None, **kwargs):
+        return playlist
+
+    monkeypatch.setattr(service, "_run_json", fake_run_json)
+    result = asyncio.run(service.extract(url, Platform.TWITTER))
+    assert result.title == "First photo"
+    assert result.platform is Platform.TWITTER
+
+
+def test_playlist_guard_does_not_reject_a_carousel_tweet(base_settings, media_info: dict[str, Any]) -> None:
+    """The playlist guard runs inside _run_json, before extract() can unwrap.
+
+    The fixture below stands in for yt-dlp: it is what a real multi-media
+    tweet returns, so this covers the subprocess path end to end.
+    """
+
+    url = "https://x.com/creator/status/1234567890"
+    fixture = Path(str(base_settings.ytdlp_path)).with_name("fixture.json")
+    playlist = {
+        "_type": "playlist",
+        "title": "Carousel post",
+        "entries": [dict(media_info, id="1", title="First photo", webpage_url=url)],
+    }
+    fixture.write_text(json.dumps(playlist), encoding="utf-8")
+
+    service = YtDlpService(base_settings)
+    result = asyncio.run(service.extract(url, Platform.TWITTER))
+    assert result.title == "First photo"
+    assert result.options
 
 
 def test_tiktok_extraction_uses_ytdlp(monkeypatch, base_settings, media_info: dict[str, Any]) -> None:

@@ -1,9 +1,20 @@
 from __future__ import annotations
 
+import asyncio
+import urllib.error
+from email.message import Message
+
 import pytest
 
+from app import url_policy
 from app.errors import AppError
-from app.url_policy import Platform, detect_platform, validate_url
+from app.url_policy import (
+    Platform,
+    detect_platform,
+    is_instagram_share,
+    resolve_instagram_share,
+    validate_url,
+)
 
 
 @pytest.mark.parametrize(
@@ -24,6 +35,10 @@ from app.url_policy import Platform, detect_platform, validate_url
         ("https://clips.twitch.tv/FunnyClipSlug", Platform.TWITCH),
         ("https://x.com/creator/status/1234567890", Platform.TWITTER),
         ("https://twitter.com/creator/status/1234567890", Platform.TWITTER),
+        # The Instagram app's Copy link action hands out share links; the API
+        # follows their redirect to the real post before extracting.
+        ("https://www.instagram.com/share/BAKKjyVovY", Platform.INSTAGRAM),
+        ("https://www.instagram.com/share/reel/_69O6RoGd", Platform.INSTAGRAM),
     ],
 )
 def test_valid_public_media_urls(url: str, platform: Platform) -> None:
@@ -53,9 +68,6 @@ def test_hostname_detection_is_not_substring_based() -> None:
         "https://user:pass@youtube.com/watch?v=abc",
         "https://youtube.com:8443/watch?v=abc",
         "https://www.instagram.com/creator/",
-        # Instagram app share links resolve their target in app JavaScript only:
-        # yt-dlp's extractor skips /share/ and the page exposes no video URL.
-        "https://www.instagram.com/share/FPHpjNSQR",
         "https://www.tiktok.com/@creator/photo/1234567890",
         "https://www.youtube.com/@channel",
         "https://www.twitch.tv/somechannel",
@@ -76,12 +88,52 @@ def test_non_media_or_unsafe_urls_are_rejected(url: str) -> None:
     }
 
 
-def test_instagram_share_link_is_rejected_with_an_actionable_hint() -> None:
+def test_instagram_share_link_is_accepted_for_resolution() -> None:
+    result = validate_url("https://www.instagram.com/share/BAKKjyVovY")
+    assert result.platform is Platform.INSTAGRAM
+    assert is_instagram_share(result.url)
+
+
+def test_share_link_resolves_to_the_post_it_redirects_to(monkeypatch) -> None:
+    monkeypatch.setattr(
+        url_policy,
+        "_follow_share_link",
+        lambda url: "https://www.instagram.com/reel/DC6XqabNbND/?igsh=X2l5dDdsNWIx",
+    )
+    resolved = asyncio.run(
+        resolve_instagram_share(validate_url("https://www.instagram.com/share/BAKKjyVovY"))
+    )
+    assert resolved.platform is Platform.INSTAGRAM
+    assert resolved.url.startswith("https://www.instagram.com/reel/DC6XqabNbND")
+
+
+def test_expired_share_link_is_explained(monkeypatch) -> None:
+    monkeypatch.setattr(url_policy, "_follow_share_link", lambda url: url)
     with pytest.raises(AppError) as caught:
-        validate_url("https://www.instagram.com/share/FPHpjNSQR")
-    assert caught.value.code == "not_media"
+        asyncio.run(resolve_instagram_share(validate_url("https://www.instagram.com/share/FPHpjNSQR")))
+    assert caught.value.code == "share_unresolved"
     assert caught.value.status_code == 422
-    assert "share" in caught.value.message.lower()
+    assert "expired" in caught.value.message.lower()
+
+
+def test_share_link_that_targets_another_site_is_never_followed(monkeypatch) -> None:
+    """A share redirect must not let a pasted link make the server fetch elsewhere."""
+
+    headers = Message()
+    headers["Location"] = "https://evil.example/steal"
+    broken = urllib.error.HTTPError(
+        "https://www.instagram.com/share/abc", 302, "Found", headers, None
+    )
+
+    class StubOpener:
+        def open(self, request, timeout=None):  # noqa: ANN001 - urllib signature
+            raise broken
+
+    monkeypatch.setattr(url_policy.urllib.request, "build_opener", lambda *a: StubOpener())
+    with pytest.raises(AppError) as caught:
+        url_policy._follow_share_link("https://www.instagram.com/share/abc")
+    assert caught.value.code == "share_unresolved"
+    assert "away from Instagram" in caught.value.message
 
 
 def test_control_characters_and_backslashes_are_rejected() -> None:
