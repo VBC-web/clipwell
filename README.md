@@ -164,7 +164,7 @@ See `backend/.env.example` for the full list. The most important settings:
 | --- | --- | --- |
 | `ENVIRONMENT` | `development` | Enables HSTS in `production` |
 | `ENABLE_DOCS` | `true` | Exposes `/api/docs` and OpenAPI JSON |
-| `ALLOWED_ORIGINS` | localhost dev origins | Comma-separated CORS origins; empty when same-origin |
+| `ALLOWED_ORIGINS` | `https://clipwell.net`, `https://www.clipwell.net` plus localhost dev origins | Comma-separated CORS origins; empty when same-origin |
 | `TRUST_PROXY` | `false` | Trust `X-Forwarded-For`; only behind a proxy that overwrites it |
 | `YTDLP_PATH` | `PATH` lookup | Explicit yt-dlp executable |
 | `FFMPEG_LOCATION` | `PATH` lookup | Explicit ffmpeg executable or directory |
@@ -355,7 +355,13 @@ Use the included `render.yaml` as a Blueprint, or create a Docker web service ma
 - Health check path: `/api/health`
 - One instance only (do not scale horizontally)
 
-Set `ALLOWED_ORIGINS` to your frontend origin. Render provides `PORT` automatically only for non-Docker services; the Dockerfile already listens on `8000`, so either keep the service port at `8000` or change the Dockerfile `CMD` to bind to `$PORT`. The bundled PO-token provider runs inside the same container, so no extra Render service is needed.
+Set `ALLOWED_ORIGINS` to your frontend origin (the default in `render.yaml` already includes `https://clipwell.net`). Render provides `PORT` automatically only for non-Docker services; the Dockerfile already listens on `8000`, so either keep the service port at `8000` or change the Dockerfile `CMD` to bind to `$PORT`. The bundled PO-token provider runs inside the same container, so no extra Render service is needed.
+
+When the frontend is hosted elsewhere (GitHub Pages, Netlify, Vercel, another container), build it with `PUBLIC_API_BASE_URL` set to this service's public URL, for example:
+
+```bash
+PUBLIC_API_BASE_URL=https://clipwell-api-xxxx.onrender.com npm run build
+```
 
 ### Railway
 
@@ -367,13 +373,13 @@ Railway can build from `backend/Dockerfile` using `backend/railway.json`. Create
 
 This repository is complete code, but a public deployment still needs operator-specific decisions:
 
-- [ ] Point `clipwell.net` at the deployment, enable HTTPS, and create the `@clipwell.net` mailboxes used in `frontend/src/data/site.ts`.
+- [ ] Point `clipwell.net` DNS at the deployment (the domain is registered; add A/CNAME records and enable HTTPS), and create the `@clipwell.net` mailboxes used in `frontend/src/data/site.ts`.
 - [ ] Replace the legal name `Clipwell` if it is not your registered business name.
 - [ ] Register a **DMCA designated agent** with the U.S. Copyright Office and update the DMCA page with the registration details and postal address.
 - [ ] Have a qualified lawyer review the Privacy Policy, Terms, Copyright Policy, DMCA Policy and Disclaimer for your jurisdiction and business structure.
 - [ ] Set the governing-law jurisdiction in the Terms; the current text intentionally leaves it generic.
 - [ ] Confirm data-retention language matches your actual `TEMP_DIR`, logs and proxy configuration.
-- [ ] Set `PUBLIC_SITE_URL`, `ALLOWED_ORIGINS`, `ENABLE_DOCS=false`, and a real TLS reverse proxy.
+- [ ] Set `PUBLIC_API_BASE_URL` to the API's public URL when the frontend is not same-origin, confirm `ALLOWED_ORIGINS` covers `https://clipwell.net`, set `ENABLE_DOCS=false`, and use a real TLS reverse proxy.
 - [ ] Configure log retention. Application logs contain request paths and sanitized yt-dlp error tails, not media URLs from request bodies.
 - [ ] Review platform terms and local copyright rules. Clipwell is a utility, not a licence to redistribute media.
 - [ ] Add a license file if you plan to distribute the code.

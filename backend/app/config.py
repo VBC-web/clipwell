@@ -21,7 +21,13 @@ class Settings(BaseSettings):
     enable_docs: bool = True
     trust_proxy: bool = False
 
-    allowed_origins: str = "http://localhost:4321,http://127.0.0.1:4321"
+    # CORS origins. The production site is included by default so a bare deploy
+    # works before any dashboard configuration; local dev origins are kept for
+    # `npm run dev`.
+    allowed_origins: str = (
+        "https://clipwell.net,https://www.clipwell.net,"
+        "http://localhost:4321,http://127.0.0.1:4321"
+    )
 
     ytdlp_path: str | None = None
     ffmpeg_location: str | None = None

@@ -13,7 +13,7 @@ services:
       - key: ENABLE_DOCS
         value: false
       - key: ALLOWED_ORIGINS
-        sync: false
+        value: https://clipwell.net,https://www.clipwell.net
       - key: FORCE_IPV4
         value: "true"
       - key: POT_PROVIDER_URL
