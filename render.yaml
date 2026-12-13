@@ -25,6 +25,14 @@ services:
         value: "5"
       # YOUTUBE_PLAYER_CLIENT is intentionally unset: yt-dlp's own client order
       # is faster and returns more formats than pinning web_safari.
+      #
+      # If YouTube answers with "platform_blocked" (bot check) from this host's
+      # IP while the same link works elsewhere, two knobs to try in order:
+      #   1. YOUTUBE_PLAYER_CLIENT=web - the client PO tokens are minted for.
+      #      One redeploy; formats stay protected by the automatic
+      #      mweb,tv,web_safari fallback in extractor.py.
+      #   2. PROXY_URL=http://user:pass@host:port - egress proxy with a clean
+      #      IP. It applies to every platform, so re-check the others after.
       - key: TEMP_DIR
         value: /tmp/clipwell-api
       - key: MAX_FILE_SIZE_MB

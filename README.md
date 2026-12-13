@@ -412,7 +412,7 @@ The current legal pages are written as a serious starting point, not as jurisdic
 
 ## Known limitations
 
-- Platform bot checks, geo-blocks, login walls and breakage are outside the application's control. Clear errors are returned; no bypass is attempted.
+- Platform bot checks, geo-blocks, login walls and breakage are outside the application's control. Clear errors are returned; no bypass is attempted. A deploy host's IP is the usual cause: if a link works from your own machine but returns `platform_blocked` from the server, set `YOUTUBE_PLAYER_CLIENT=web` first (the client PO tokens are minted for) and then `PROXY_URL` to an egress proxy with a clean IP. See the comments in `render.yaml`.
 - Live streams are rejected because the service saves completed files, not live broadcasts. Replays and VODs are supported.
 - Some platforms expose no separate audio stream, so audio-only options are absent by design.
 - Caption quality and availability come from the platform. Auto-generated tracks can contain recognition errors.
