@@ -9,6 +9,39 @@ from app.main import create_app
 YOUTUBE_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
 
+def test_site_origin_survives_a_wrong_cors_configuration(base_settings) -> None:
+    """The live site must work even when ALLOWED_ORIGINS is empty or stale.
+
+    A dashboard value overrides the default in config.py, so a deploy that
+    carries an old origin list would otherwise break every download on
+    clipwell.net. Only the configured extra origins should ever widen.
+    """
+    settings = base_settings.model_copy(
+        update={"allowed_origins": "", "site_origins": "https://clipwell.net"}
+    )
+    with TestClient(create_app(settings)) as client:
+        allowed = client.options(
+            "/api/extract",
+            headers={
+                "Origin": "https://clipwell.net",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        assert allowed.status_code == 200
+        assert allowed.headers["access-control-allow-origin"] == "https://clipwell.net"
+
+        denied = client.options(
+            "/api/extract",
+            headers={
+                "Origin": "https://evil.example",
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+        assert denied.status_code == 400
+        assert "access-control-allow-origin" not in denied.headers
+
+
 def wait_for_job(client: TestClient, job_id: str, timeout: float = 15.0) -> dict:
     deadline = time.time() + timeout
     last: dict = {}

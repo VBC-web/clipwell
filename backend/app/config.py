@@ -28,6 +28,10 @@ class Settings(BaseSettings):
         "https://clipwell.net,https://www.clipwell.net,"
         "http://localhost:4321,http://127.0.0.1:4321"
     )
+    # Origins that are allowed no matter what ALLOWED_ORIGINS says. A stale
+    # dashboard value (or an empty one) must never break downloads on the live
+    # site; ALLOWED_ORIGINS only ever adds origins, e.g. a preview host.
+    site_origins: str = "https://clipwell.net,https://www.clipwell.net"
 
     ytdlp_path: str | None = None
     ffmpeg_location: str | None = None
@@ -102,7 +106,12 @@ class Settings(BaseSettings):
 
     @property
     def origins(self) -> list[str]:
-        return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
+        configured = [
+            origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()
+        ]
+        always = [origin.strip() for origin in self.site_origins.split(",") if origin.strip()]
+        # dict.fromkeys keeps the configured order and drops duplicates.
+        return list(dict.fromkeys([*configured, *always]))
 
     @property
     def temp_path(self) -> Path:

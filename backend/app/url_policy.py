@@ -79,7 +79,11 @@ def _not_media(platform: Platform, hint: str) -> AppError:
 
 
 def _looks_like_instagram(path: str) -> bool:
-    return bool(re.match(r"^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:p|reel|reels|tv|share)/", path, re.I))
+    # `share` is deliberately absent: instagram.com/share/<code> pages resolve
+    # their target in app JavaScript only, expose no video URL to a server, and
+    # yt-dlp's Instagram extractor skips them too, so accepting them would just
+    # fail later with a confusing message.
+    return bool(re.match(r"^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:p|reel|reels|tv)/", path, re.I))
 
 
 def _looks_like_facebook(url) -> bool:
@@ -145,7 +149,7 @@ def _looks_like_twitter(path: str) -> bool:
 
 
 _NOT_MEDIA_HINTS = {
-    Platform.INSTAGRAM: "Use the direct link to a public Reel, feed video or IGTV post. Profile and story links are not supported.",
+    Platform.INSTAGRAM: "Use the direct link to a public Reel, feed video or IGTV post. Instagram app share links (instagram.com/share/…) do not expose a video stream, and profile and story links are not supported.",
     Platform.FACEBOOK: "Use the direct link to a public Facebook video, reel or Watch page.",
     Platform.YOUTUBE: "Use a link to one video or Short. Channel and playlist pages are not supported.",
     Platform.TIKTOK: "Use a public TikTok video link or share link. Photo posts and profile links are not supported.",

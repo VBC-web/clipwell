@@ -53,6 +53,9 @@ def test_hostname_detection_is_not_substring_based() -> None:
         "https://user:pass@youtube.com/watch?v=abc",
         "https://youtube.com:8443/watch?v=abc",
         "https://www.instagram.com/creator/",
+        # Instagram app share links resolve their target in app JavaScript only:
+        # yt-dlp's extractor skips /share/ and the page exposes no video URL.
+        "https://www.instagram.com/share/FPHpjNSQR",
         "https://www.tiktok.com/@creator/photo/1234567890",
         "https://www.youtube.com/@channel",
         "https://www.twitch.tv/somechannel",
@@ -71,6 +74,14 @@ def test_non_media_or_unsafe_urls_are_rejected(url: str) -> None:
         "unsupported_platform",
         "not_media",
     }
+
+
+def test_instagram_share_link_is_rejected_with_an_actionable_hint() -> None:
+    with pytest.raises(AppError) as caught:
+        validate_url("https://www.instagram.com/share/FPHpjNSQR")
+    assert caught.value.code == "not_media"
+    assert caught.value.status_code == 422
+    assert "share" in caught.value.message.lower()
 
 
 def test_control_characters_and_backslashes_are_rejected() -> None:
