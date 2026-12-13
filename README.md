@@ -31,7 +31,7 @@ Live extraction from real platforms is inherently fragile. During development, Y
 - Rate limiting, body-size limits, file-size limits, no shell execution and client-safe error envelopes.
 - Dark/light theme, responsive navigation, accessible loading/error/success states.
 - Static Astro build, sitemap, robots.txt, JSON-LD, canonical URLs, Open Graph/Twitter cards and security headers.
-- Docker Compose deployment with Nginx same-origin API proxying.
+- Docker Compose deployment with Nginx same-origin API proxying, or Render (backend web service + static site from one Blueprint).
 
 ---
 
@@ -40,8 +40,9 @@ Live extraction from real platforms is inherently fragile. During development, Y
 ```
 Browser
   │
-  ├── Astro static site (Nginx)
-  │      └── /api/* proxied to FastAPI
+  ├── Astro static site
+  │      ├── Docker Compose: Nginx proxies /api/* to FastAPI (same origin)
+  │      └── Render: static site calls the API at its public URL (cross-origin, CORS)
   │
   └── FastAPI (single worker)
          ├── URL allowlist + platform detection
