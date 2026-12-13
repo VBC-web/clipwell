@@ -75,9 +75,11 @@ ENV ENVIRONMENT=production \
 
 EXPOSE 8000
 
+# Render injects PORT (default 10000) and routes health checks to it; local
+# Docker Compose sets nothing and keeps the historical 8000.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4).read()"]
+    CMD python -c "import os,urllib.request; p=os.environ.get('PORT') or '8000'; urllib.request.urlopen('http://127.0.0.1:%s/api/health' % p, timeout=4).read()"
 
 # One worker is deliberate: jobs, media tokens and rate limits live in memory.
 ENTRYPOINT ["/app/entrypoint.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "*", "--no-server-header", "--log-level", "info"]
+CMD exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" --workers 1 --proxy-headers --forwarded-allow-ips "*" --no-server-header --log-level info

@@ -348,20 +348,27 @@ Media tokens, download jobs and rate-limit counters live in process memory. Runn
 
 ### Render
 
-Use the included `render.yaml` as a Blueprint, or create a Docker web service manually with:
+`render.yaml` defines **both** services, so one Blueprint deploys the whole site:
 
-- Dockerfile path: `backend/Dockerfile`
-- Docker context: `backend`
-- Health check path: `/api/health`
-- One instance only (do not scale horizontally)
+| Service | Type | What it is |
+| --- | --- | --- |
+| `clipwell-api` | Docker web service (`starter`) | FastAPI + yt-dlp, health check `/api/health` |
+| `clipwell-site` | Static site | Astro build served from Render's CDN |
 
-Set `ALLOWED_ORIGINS` to your frontend origin (the default in `render.yaml` already includes `https://clipwell.net`). Render provides `PORT` automatically only for non-Docker services; the Dockerfile already listens on `8000`, so either keep the service port at `8000` or change the Dockerfile `CMD` to bind to `$PORT`. The bundled PO-token provider runs inside the same container, so no extra Render service is needed.
+Steps:
 
-When the frontend is hosted elsewhere (GitHub Pages, Netlify, Vercel, another container), build it with `PUBLIC_API_BASE_URL` set to this service's public URL, for example:
+1. Push the repository to GitHub.
+2. Render → **New → Blueprint** → select the repository. If a service named `clipwell-api` already exists, keep the name identical so the Blueprint adopts it instead of creating a second one.
+3. When prompted, enter `PUBLIC_API_BASE_URL` for `clipwell-site` — the public URL of `clipwell-api` (e.g. `https://clipwell-api-xxxx.onrender.com`). If you are not prompted, set it under the site service's **Environment** tab and redeploy.
+4. Wait for `clipwell-api` to report healthy, then open the site URL and confirm a download works.
 
-```bash
-PUBLIC_API_BASE_URL=https://clipwell-api-xxxx.onrender.com npm run build
-```
+Notes:
+
+- The API container binds to `${PORT:-8000}`, so Render's injected `PORT` (default `10000`) is honoured while local Docker Compose keeps `8000`.
+- The site's build **fails on purpose** if `PUBLIC_API_BASE_URL` is empty or lacks a scheme, because a static site cannot proxy `/api` itself.
+- `ALLOWED_ORIGINS` already contains `https://clipwell.net` and `https://www.clipwell.net`. To test before the DNS is pointed at Render, also append the site's `onrender.com` origin to that variable on `clipwell-api` and redeploy.
+- Static site environment variables are **build-time only**: after changing one, redeploy (which rebuilds) for it to take effect.
+- The bundled Nginx (`frontend/nginx.conf`, `docker-compose.yml`) is the alternative same-origin deployment; it is not used by the Render static site.
 
 ### Railway
 

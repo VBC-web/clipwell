@@ -12,6 +12,9 @@ services:
         value: production
       - key: ENABLE_DOCS
         value: false
+      # CORS. These are the real site origins. To test before clipwell.net DNS
+      # is pointed here, append the static site's onrender.com origin too, e.g.
+      # "https://clipwell.net,https://www.clipwell.net,https://clipwell-site-xxxx.onrender.com"
       - key: ALLOWED_ORIGINS
         value: https://clipwell.net,https://www.clipwell.net
       - key: FORCE_IPV4
@@ -36,3 +39,61 @@ services:
         value: "1200"
     # Render's ephemeral filesystem is fine for Clipwell: temp files expire
     # automatically and orphaned job directories are cleaned at startup.
+
+  # Static frontend (Astro). Render builds it and serves the files from its
+  # CDN; the browser then calls the API directly at the origin baked into the
+  # bundle during `npm run build`, which is why PUBLIC_API_BASE_URL is a
+  # build-time variable here and there is no runtime process.
+  - type: web
+    name: clipwell-site
+    runtime: static
+    rootDir: ./frontend
+    autoDeploy: true
+    # Refuses to publish a site that would call the wrong API origin: an empty
+    # value means "same origin", which only works behind the bundled Nginx
+    # proxy, not on a static host.
+    buildCommand: |
+      if [ -z "$PUBLIC_API_BASE_URL" ]; then
+        echo "PUBLIC_API_BASE_URL is empty. Set it on this service to the"
+        echo "clipwell-api public URL (https://clipwell-api-xxxx.onrender.com)"
+        echo "and redeploy. A static site cannot proxy /api itself."
+        exit 1
+      fi
+      case "$PUBLIC_API_BASE_URL" in
+        http://*|https://*) ;;
+        *) echo "PUBLIC_API_BASE_URL must start with http:// or https:// (got: $PUBLIC_API_BASE_URL)"; exit 1 ;;
+      esac
+      npm ci --no-audit --no-fund
+      npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: PUBLIC_SITE_URL
+        value: https://clipwell.net
+      # Baked into the bundle. Prompted when the Blueprint is first created;
+      # afterwards set it under Environment on this service and redeploy.
+      - key: PUBLIC_API_BASE_URL
+        sync: false
+    # Same headers the bundled Nginx sends, so both deployments match.
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: geolocation=(), microphone=(), camera=()
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: https:; media-src 'self' https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https: http:;"
+      # Astro fingerprints everything under /_astro/, so it never changes.
+      - path: /_astro/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /og/*
+        name: Cache-Control
+        value: public, max-age=604800
