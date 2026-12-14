@@ -163,6 +163,16 @@ async def health_pot(request: Request) -> JSONResponse:
     )
 
 
+@router.get("/health/pot/detailed")
+async def health_pot_detailed(request: Request) -> JSONResponse:
+    _, _, _, service, _ = _state(request)
+    result = await service.pot_diagnostics()
+    # 503 when the provider cannot be reached at all; otherwise 200 with
+    # observational fields so operators can see which part of the chain is slow.
+    status = 200 if result.get("provider_reachable") else 503
+    return JSONResponse(result, status_code=status)
+
+
 @router.post("/extract", response_model=MediaOut)
 async def extract(payload: ExtractRequest, request: Request) -> MediaOut:
     settings, store, _, service, limiter = _state(request)
@@ -578,6 +588,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_api_route(
         "/health/pot",
         health_pot,
+        methods=["GET"],
+        include_in_schema=False,
+    )
+    app.add_api_route(
+        "/health/pot/detailed",
+        health_pot_detailed,
         methods=["GET"],
         include_in_schema=False,
     )

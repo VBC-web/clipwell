@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.metadata
 import json
 import logging
 import mimetypes
@@ -509,6 +510,102 @@ class YtDlpService:
     async def refresh_pot_ready(self) -> bool:
         result = await self.check_pot_provider(timeout=4.0)
         return result.get("status") == "ok"
+
+    async def pot_diagnostics(self) -> dict[str, Any]:
+        """Safe, backend-side diagnostics for the POT provider integration.
+
+        Returns only observational status — no secrets, no provider internals,
+        no environment variables. Safe to expose on a health endpoint.
+        """
+
+        provider_url = (self.settings.pot_provider_url or "").rstrip("/")
+        provider_reachable = False
+        provider_version = None
+        provider_uptime = None
+        provider_latency_ms = None
+
+        if provider_url:
+            ping = await self.check_pot_provider(timeout=4.0)
+            provider_reachable = ping.get("status") == "ok"
+            provider_version = ping.get("version")
+            provider_uptime = ping.get("uptimeSeconds")
+            provider_latency_ms = ping.get("latencyMs")
+
+        # Is the bgutil-ytdlp-pot-provider package installed in this env?
+        plugin_installed = False
+        plugin_version = None
+        try:
+            plugin_version = importlib.metadata.version("bgutil-ytdlp-pot-provider")
+            plugin_installed = True
+        except importlib.metadata.PackageNotFoundError:
+            plugin_installed = False
+
+        # Does yt-dlp list the bgutil HTTP provider among its PO token sources?
+        # Run a lightweight yt-dlp invocation that initializes the POT subsystem
+        # against a public YouTube video and scan verbose stderr for the provider
+        # name. This confirms yt-dlp actually discovers the bgutil plugin at
+        # runtime, not just that the package is installed.
+        ytdlp_sees_provider = False
+        ytdlp_note = None
+        if self._command and provider_reachable and plugin_installed:
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    *(self._command + [
+                        "--verbose", "--no-warnings", "--no-cache-dir",
+                        "--no-playlist", "--dump-single-json", "--skip-download",
+                        "--extractor-args",
+                        f"youtubepot-bgutilhttp:base_url={provider_url}",
+                        "--extractor-args",
+                        "youtubepot-bgutilscript:server_home="
+                        + str(self.settings.temp_path / "_no_script_pot"),
+                        "--js-runtimes", "deno",
+                        "--remote-components", "ejs:github",
+                        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                    ]),
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                    env=self._env(),
+                    **self._popen_kwargs(),
+                )
+                try:
+                    _, stderr = await asyncio.wait_for(
+                        proc.communicate(), timeout=60.0
+                    )
+                    stderr_text = stderr.decode("utf-8", "replace")
+                    if "bgutil:http" in stderr_text:
+                        ytdlp_sees_provider = True
+                    # Capture the first PO-token-related line for the report.
+                    for line in stderr_text.splitlines():
+                        if "PO Token" in line or "bgutil" in line.lower():
+                            ytdlp_note = line.strip()[:200]
+                            break
+                except asyncio.TimeoutError:
+                    try:
+                        proc.kill()
+                    except ProcessLookupError:
+                        pass
+                    ytdlp_note = "yt-dlp diagnostic timed out"
+            except (OSError, subprocess.SubprocessError) as exc:
+                ytdlp_note = f"yt-dlp diagnostic could not run: {type(exc).__name__}"
+
+        # Is the provider warmed up (has it issued at least one token)?
+        pot_ready = self._pot_ready
+
+        return {
+            "provider_url": provider_url or "not configured",
+            "provider_reachable": provider_reachable,
+            "provider_version": provider_version,
+            "provider_uptime_seconds": provider_uptime,
+            "provider_latency_ms": provider_latency_ms,
+            "plugin_installed": plugin_installed,
+            "plugin_version": plugin_version,
+            "ytdlp_sees_provider": ytdlp_sees_provider,
+            "ytdlp_note": ytdlp_note,
+            "pot_provider_ready": pot_ready,
+            "ytdlp_available": self._command is not None,
+            "ffmpeg_available": self._ffmpeg is not None,
+            "deno_available": self._deno is not None,
+        }
 
     @property
     def ffmpeg_available(self) -> bool:
