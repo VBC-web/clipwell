@@ -11,8 +11,8 @@ from app.errors import AppError
 from app.url_policy import (
     Platform,
     detect_platform,
-    is_instagram_share,
-    resolve_instagram_share,
+    is_share_link,
+    resolve_share_link,
     validate_url,
 )
 
@@ -91,26 +91,70 @@ def test_non_media_or_unsafe_urls_are_rejected(url: str) -> None:
 def test_instagram_share_link_is_accepted_for_resolution() -> None:
     result = validate_url("https://www.instagram.com/share/BAKKjyVovY")
     assert result.platform is Platform.INSTAGRAM
-    assert is_instagram_share(result.url)
+    assert is_share_link(result.url) is Platform.INSTAGRAM
+
+
+def test_facebook_share_link_is_accepted_for_resolution() -> None:
+    result = validate_url("https://www.facebook.com/share/r/1AbCdEfGhIjK/")
+    assert result.platform is Platform.FACEBOOK
+    assert is_share_link(result.url) is Platform.FACEBOOK
+
+
+def test_facebook_page_video_links_are_accepted() -> None:
+    """A Facebook video normally lives under its page, not at the site root."""
+
+    for url in (
+        "https://www.facebook.com/radiokicksfm/videos/3676516585958356/",
+        "https://www.facebook.com/somepage/videos/1234567890/",
+        "https://www.facebook.com/somepage/posts/1234567890",
+        "https://www.facebook.com/permalink.php?story_fbid=1077001088599311&id=1000",
+        "https://www.facebook.com/video.php?v=1234567890",
+        "https://www.facebook.com/watch/live/?v=1234567890",
+        "https://www.facebook.com/reel/1234567890",
+    ):
+        assert validate_url(url).platform is Platform.FACEBOOK
+
+
+def test_facebook_pages_without_a_video_id_are_still_rejected() -> None:
+    for url in (
+        "https://www.facebook.com/watch/",
+        "https://www.facebook.com/video.php",
+        "https://www.facebook.com/somepage/",
+    ):
+        with pytest.raises(AppError):
+            validate_url(url)
 
 
 def test_share_link_resolves_to_the_post_it_redirects_to(monkeypatch) -> None:
     monkeypatch.setattr(
         url_policy,
         "_follow_share_link",
-        lambda url: "https://www.instagram.com/reel/DC6XqabNbND/?igsh=X2l5dDdsNWIx",
+        lambda url, host: "https://www.instagram.com/reel/DC6XqabNbND/?igsh=X2l5dDdsNWIx",
     )
     resolved = asyncio.run(
-        resolve_instagram_share(validate_url("https://www.instagram.com/share/BAKKjyVovY"))
+        resolve_share_link(validate_url("https://www.instagram.com/share/BAKKjyVovY"))
     )
     assert resolved.platform is Platform.INSTAGRAM
     assert resolved.url.startswith("https://www.instagram.com/reel/DC6XqabNbND")
 
 
+def test_facebook_share_link_resolves_to_a_video(monkeypatch) -> None:
+    monkeypatch.setattr(
+        url_policy,
+        "_follow_share_link",
+        lambda url, host: "https://www.facebook.com/reel/1234567890/",
+    )
+    resolved = asyncio.run(
+        resolve_share_link(validate_url("https://www.facebook.com/share/r/1AbCdEfGhIjK/"))
+    )
+    assert resolved.platform is Platform.FACEBOOK
+    assert "/reel/1234567890" in resolved.url
+
+
 def test_expired_share_link_is_explained(monkeypatch) -> None:
-    monkeypatch.setattr(url_policy, "_follow_share_link", lambda url: url)
+    monkeypatch.setattr(url_policy, "_follow_share_link", lambda url, host: url)
     with pytest.raises(AppError) as caught:
-        asyncio.run(resolve_instagram_share(validate_url("https://www.instagram.com/share/FPHpjNSQR")))
+        asyncio.run(resolve_share_link(validate_url("https://www.instagram.com/share/FPHpjNSQR")))
     assert caught.value.code == "share_unresolved"
     assert caught.value.status_code == 422
     assert "expired" in caught.value.message.lower()
@@ -131,7 +175,7 @@ def test_share_link_that_targets_another_site_is_never_followed(monkeypatch) -> 
 
     monkeypatch.setattr(url_policy.urllib.request, "build_opener", lambda *a: StubOpener())
     with pytest.raises(AppError) as caught:
-        url_policy._follow_share_link("https://www.instagram.com/share/abc")
+        url_policy._follow_share_link("https://www.instagram.com/share/abc", "www.instagram.com")
     assert caught.value.code == "share_unresolved"
     assert "away from Instagram" in caught.value.message
 

@@ -1045,29 +1045,38 @@ class YtDlpService:
                 logger.warning("Could not write cached media info; extracting live instead")
                 info_path = None
 
-        clients: list[str | None] = [None]
+        # Each attempt is (player client, cached info file). Cached info skips a
+        # second metadata fetch, but the format URLs in it only carry the PO
+        # token minted during extraction. When those URLs are refused there is
+        # nothing to repair, so a YouTube download always keeps a second attempt
+        # that ignores the cache and extracts live with a fresh token.
+        plans: list[tuple[str | None, Path | None]] = []
         if info_path is not None:
-            clients = [None]
+            plans.append((None, info_path))
+            plans.append((_YOUTUBE_FALLBACK_CLIENTS, None))
         elif is_youtube:
             if player_client:
                 # Reuse the client that succeeded during extraction so a video
                 # does not pay for the fast client failing a second time.
-                clients = [player_client]
+                plans.append((player_client, None))
                 if player_client != _YOUTUBE_FALLBACK_CLIENTS:
-                    clients.append(_YOUTUBE_FALLBACK_CLIENTS)
+                    plans.append((_YOUTUBE_FALLBACK_CLIENTS, None))
             else:
-                clients.append(_YOUTUBE_FALLBACK_CLIENTS)
+                plans.append((None, None))
+                plans.append((_YOUTUBE_FALLBACK_CLIENTS, None))
+        else:
+            plans.append((None, None))
 
         last_error: AppError | None = None
-        for index, client in enumerate(clients):
+        for index, (client, attempt_info) in enumerate(plans):
             platform_args = (
                 []
-                if info_path is not None
+                if attempt_info is not None
                 else self._platform_args(url, platform, client)
             )
             source_args = (
-                ["--load-info-json", str(info_path)]
-                if info_path is not None
+                ["--load-info-json", str(attempt_info)]
+                if attempt_info is not None
                 else [url]
             )
             args = (
@@ -1161,7 +1170,7 @@ class YtDlpService:
             error = _classify_error(stderr_text)
             if (
                 index == 0
-                and len(clients) > 1
+                and len(plans) > 1
                 and error.code in _YOUTUBE_RETRY_CODES
             ):
                 last_error = error
@@ -1169,7 +1178,7 @@ class YtDlpService:
                     if leftover.is_file():
                         leftover.unlink(missing_ok=True)
                 logger.info(
-                    "YouTube fast client failed during download (%s); retrying with fallback clients",
+                    "YouTube download failed with the first client set (%s); retrying with a live extraction",
                     error.code,
                 )
                 continue

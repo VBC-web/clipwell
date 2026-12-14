@@ -35,7 +35,7 @@ from .models import (
 from .rate_limit import SlidingWindowLimiter, allow_request
 from .transcriber import WhisperTranscriber
 from .transcriptions import TranscriptionManager
-from .url_policy import Platform, is_instagram_share, resolve_instagram_share, validate_url
+from .url_policy import is_share_link, resolve_share_link, validate_url
 
 logger = logging.getLogger("clipwell.api")
 
@@ -169,10 +169,10 @@ async def extract(payload: ExtractRequest, request: Request) -> MediaOut:
     allow_request(limiter, request, settings, "extract", settings.rate_extract_per_minute)
 
     validated = validate_url(payload.url)
-    if validated.platform is Platform.INSTAGRAM and is_instagram_share(validated.url):
-        # The app's Copy link button gives instagram.com/share/<code>. Follow
-        # its redirect here so extraction sees the real post URL.
-        validated = await resolve_instagram_share(validated)
+    if is_share_link(validated.url) is not None:
+        # Instagram and Facebook apps hand out /share/<code> from Copy link.
+        # Follow its redirect here so extraction sees the real post URL.
+        validated = await resolve_share_link(validated)
     extraction = await service.extract(validated.url, validated.platform)
 
     record = store.add(
