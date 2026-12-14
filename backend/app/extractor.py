@@ -120,6 +120,25 @@ _ERROR_RULES: list[tuple[re.Pattern[str], str, str, int]] = [
         422,
     ),
     (
+        # TikTok returns "Video not available, status code 0" when it serves an
+        # empty shell page instead of video data. This is not a deleted video —
+        # it means TikTok is blocking the server's IP or returning a challenge.
+        # Do not tell the visitor the video was deleted when it may not be.
+        re.compile(r"status code 0|empty.*page|shell.*page", re.I),
+        "extraction_failed",
+        "The platform did not return video data for this link. It may be "
+        "temporarily blocked or restricted. Try again in a moment.",
+        502,
+    ),
+    (
+        re.compile(r"ip address is blocked|blocked from accessing this post", re.I),
+        "platform_blocked",
+        "This platform is blocking requests from this server. Clipwell does not "
+        "use accounts or cookies, so this public link cannot be read right now. "
+        "Try again later or use the platform's own download option.",
+        502,
+    ),
+    (
         re.compile(r"not available|removed|unavailable", re.I),
         "unavailable",
         "That post is unavailable. It may have been deleted, made private or moved.",
