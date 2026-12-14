@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
+import httpx
+
 from .config import Settings
 from .errors import AppError
 from .formats import OptionPlan, build_options
@@ -25,6 +27,13 @@ from .models import CaptionTrackOut
 from .subtitles import SubtitleResult, convert_subtitle
 
 from .url_policy import PLATFORMS, Platform
+from .tiktok import (
+    TikTokMedia,
+    _CHROME_UA,
+    _validate_tiktok_hop,
+    build_tiktok_options,
+    resolve_tiktok,
+)
 
 logger = logging.getLogger("clipwell.extractor")
 
@@ -683,7 +692,6 @@ class YtDlpService:
         args: list[str] = []
         lowered = url.lower()
         is_youtube = (platform is not None and platform.value == "youtube") or "youtube.com" in lowered or "youtu.be" in lowered
-        is_tiktok = (platform is not None and platform.value == "tiktok") or "tiktok.com" in lowered
         is_twitter = (platform is not None and platform.value == "twitter") or "x.com" in lowered or "twitter.com" in lowered
         is_kick = (platform is not None and platform.value == "kick") or "kick.com" in lowered
 
@@ -717,10 +725,6 @@ class YtDlpService:
             players = (player_client or self.settings.youtube_player_client or "").strip()
             if players:
                 args.extend(["--extractor-args", f"youtube:player_client={players}"])
-        elif is_tiktok:
-            args.extend(["--extractor-args", f"tiktok:api_hostname={self.settings.tiktok_api_hostname}"])
-            args.extend(["--user-agent", "TikTok 26.2.0 (iPhone; iOS 17.4; Scale/3.00)"])
-            args.extend(["--add-headers", "Referer: https://www.tiktok.com/"])
         elif is_twitter:
             args.extend(["--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"])
             # A tweet with several photos or videos is returned by yt-dlp as a
@@ -870,57 +874,6 @@ class YtDlpService:
             )
         return info
 
-    async def _run_json_hedged(
-        self,
-        url: str,
-        platform: Platform,
-        primary_args: list[str] | None = None,
-        fallback_args: list[str] | None = None,
-        head_start: float = 4.0,
-    ) -> dict[str, Any]:
-        """Race a second extraction when the first one is unusually slow.
-
-        Some platforms resolve the same post through several interchangeable
-        API hosts. Waiting for a stalled host to hit the socket timeout costs
-        the visitor half a minute. Start the alternate host after a short head
-        start, return whichever answer arrives first, and stop the loser.
-        """
-
-        primary = asyncio.create_task(
-            self._run_json(url, platform, extra_args=primary_args)
-        )
-        tasks: list[asyncio.Task[dict[str, Any]]] = [primary]
-        try:
-            done, _ = await asyncio.wait({primary}, timeout=head_start)
-            if primary in done:
-                return primary.result()
-
-            fallback = asyncio.create_task(
-                self._run_json(url, platform, extra_args=fallback_args)
-            )
-            tasks.append(fallback)
-
-            errors: list[AppError] = []
-            while True:
-                done, pending = await asyncio.wait(
-                    tasks, return_when=asyncio.FIRST_COMPLETED
-                )
-                for task in done:
-                    try:
-                        return task.result()
-                    except AppError as exc:
-                        errors.append(exc)
-                if not pending:
-                    # Every attempt failed. Surface the primary error so the
-                    # message matches the URL the visitor pasted.
-                    raise errors[0]
-                tasks = list(pending)
-        finally:
-            for task in tasks:
-                if not task.done():
-                    task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-
     async def extract(self, url: str, platform: Platform) -> Extraction:
         import time as _t
         _key = f"{platform.value}:{url}"
@@ -931,17 +884,56 @@ class YtDlpService:
         used_youtube_fallback = False
         youtube_client: str | None = None
         if platform == Platform.TIKTOK:
-            # Keep TikTok on the same yt-dlp extraction path as every platform.
-            # If the first API host stalls, start the alternate host after a
-            # short head start instead of waiting for the socket timeout.
-            info = await self._run_json_hedged(
-                url,
-                platform,
-                fallback_args=[
-                    "--extractor-args",
-                    "tiktok:api_hostname=api16-normal-c-useast1a.tiktokv.com",
-                ],
+            # TikTok uses the fast direct+tikwm resolver instead of yt-dlp.
+            media = await resolve_tiktok(url, self.settings)
+            if media.is_photo:
+                raise AppError(
+                    "unsupported_media",
+                    "TikTok photo posts do not contain a downloadable video. "
+                    "Paste a direct link to a public video instead.",
+                    status_code=422,
+                )
+            duration = media.duration_seconds
+            if (
+                duration
+                and duration > self.settings.max_duration_seconds
+                and not self._unlimited(platform)
+            ):
+                hours = self.settings.max_duration_seconds / 3600
+                raise AppError(
+                    "media_too_long",
+                    f"This video is longer than the {hours:g}-hour limit. Shorten it or choose a smaller clip.",
+                    status_code=422,
+                )
+            title = media.title or f"{PLATFORMS[platform].name} public video"
+            description = None
+            uploader = media.author_unique_id
+            thumbnail = _safe_thumbnail(media.cover_url)
+            options = build_tiktok_options(media)
+            captions = []
+            _result = Extraction(
+                platform=platform,
+                source_url=url,
+                title=title,
+                description=description,
+                uploader=uploader,
+                thumbnail_url=thumbnail,
+                is_live=False,
+                duration_seconds=duration,
+                options=options,
+                captions=captions,
+                player_client=None,
+                info_json=None,
             )
+            now = _t.monotonic()
+            if len(self._extract_cache) >= 128:
+                self._extract_cache = {
+                    key: value
+                    for key, value in self._extract_cache.items()
+                    if now - value[0] < self._extract_cache_ttl
+                }
+            self._extract_cache[_key] = (now, _result)
+            return _result
         elif platform == Platform.YOUTUBE:
             try:
                 info = await self._run_json(url, platform)
@@ -1090,6 +1082,7 @@ class YtDlpService:
         platform: Platform | None = None,
         player_client: str | None = None,
         info_json: str | None = None,
+        direct_url: str | None = None,
     ) -> Path:
         if self._command is None:
             raise AppError(
@@ -1120,6 +1113,12 @@ class YtDlpService:
             if unbounded
             else self.settings.job_timeout_seconds
         )
+
+        # TikTok uses direct URL streaming instead of yt-dlp.
+        if platform is Platform.TIKTOK and direct_url:
+            return await self._download_tiktok_direct(
+                direct_url, plan, workdir, on_progress, job_timeout
+            )
 
         if plan.kind == "video":
             needs_merge = "+" in plan.selector or "bestvideo" in plan.selector
@@ -1338,6 +1337,213 @@ class YtDlpService:
             )
         return resolved
 
+    async def _download_tiktok_direct(
+        self,
+        direct_url: str,
+        plan: OptionPlan,
+        workdir: Path,
+        on_progress: Callable[[int, int | None], None],
+        job_timeout: int,
+    ) -> Path:
+        """Stream a TikTok direct URL to disk via httpx, bypassing yt-dlp."""
+
+        workdir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        target = workdir / f"media.{plan.ext}"
+        headers = {
+            "User-Agent": _CHROME_UA,
+            "Referer": "https://www.tiktok.com/",
+        }
+
+        async def _stream() -> None:
+            async with httpx.AsyncClient(
+                headers=headers,
+                follow_redirects=True,
+                timeout=httpx.Timeout(
+                    connect=self.settings.tiktok_direct_connect_timeout_seconds,
+                    read=self.settings.tiktok_direct_read_timeout_seconds,
+                ),
+            ) as client:
+                try:
+                    response = await client.get(direct_url)
+                except httpx.TimeoutException as exc:
+                    raise AppError(
+                        "download_timeout",
+                        "The download took too long and was stopped. Try a smaller format or try again later.",
+                        status_code=504,
+                    ) from exc
+                except httpx.HTTPError as exc:
+                    raise AppError(
+                        "download_failed",
+                        "The platform did not deliver the file. Try again later.",
+                        status_code=502,
+                    ) from exc
+
+                if response.status_code in (403, 410):
+                    # Signed URL expired: the caller will re-resolve and retry.
+                    raise AppError(
+                        "download_failed",
+                        "The media URL expired. Refresh the link and try again.",
+                        status_code=502,
+                    )
+                if response.status_code != 200:
+                    raise AppError(
+                        "download_failed",
+                        f"The platform returned HTTP {response.status_code}.",
+                        status_code=502,
+                    )
+
+                # Validate redirect hops stay on TikTok CDN hosts.
+                for hop in response.history:
+                    if not _validate_tiktok_hop(hop.url.hostname):
+                        raise AppError(
+                            "download_failed",
+                            "The media URL redirected outside TikTok's CDN.",
+                            status_code=422,
+                        )
+
+                content_length = response.headers.get("content-length")
+                total_bytes = int(content_length) if content_length else None
+                downloaded = 0
+
+                with target.open("wb") as f:
+                    async for chunk in response.aiter_bytes(1024 * 1024):
+                        if chunk:
+                            f.write(chunk)
+                            downloaded += len(chunk)
+                            if (
+                                total_bytes
+                                and downloaded > self.settings.max_file_size_bytes
+                            ):
+                                f.close()
+                                target.unlink(missing_ok=True)
+                                raise AppError(
+                                    "file_too_large",
+                                    f"The finished file is larger than the {self.settings.max_file_size_mb} MB limit.",
+                                    status_code=413,
+                                )
+                            if on_progress and total_bytes:
+                                percent = int(downloaded / total_bytes * 100)
+                                on_progress(min(90, percent), None)
+
+        try:
+            await asyncio.wait_for(_stream(), timeout=job_timeout)
+        except asyncio.TimeoutError:
+            target.unlink(missing_ok=True)
+            raise AppError(
+                "download_timeout",
+                "The download took too long and was stopped. Try a smaller format or try again later.",
+                status_code=504,
+            ) from None
+        except AppError:
+            target.unlink(missing_ok=True)
+            raise
+
+        size = target.stat().st_size
+        if size <= 0:
+            target.unlink(missing_ok=True)
+            raise AppError(
+                "download_failed", "The prepared file was empty. Try again.", 502
+            )
+        if not self._unlimited(Platform.TIKTOK) and size > self.settings.max_file_size_bytes:
+            target.unlink(missing_ok=True)
+            raise AppError(
+                "file_too_large",
+                f"The finished file is larger than the {self.settings.max_file_size_mb} MB limit.",
+                status_code=413,
+            )
+        return target
+
+    async def _download_tiktok_audio(
+        self,
+        audio_url: str,
+        workdir: Path,
+        on_progress: Callable[[int, int | None], None] | None,
+        timeout: int | None,
+    ) -> Path:
+        """Stream TikTok audio (music_url or play_url) for transcription."""
+        workdir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        target = workdir / "audio.mp3"
+        headers = {
+            "User-Agent": _CHROME_UA,
+            "Referer": "https://www.tiktok.com/",
+        }
+
+        async def _stream() -> None:
+            async with httpx.AsyncClient(
+                headers=headers,
+                follow_redirects=True,
+                timeout=httpx.Timeout(
+                    connect=self.settings.tiktok_direct_connect_timeout_seconds,
+                    read=self.settings.tiktok_direct_read_timeout_seconds,
+                ),
+            ) as client:
+                try:
+                    response = await client.get(audio_url)
+                except httpx.TimeoutException as exc:
+                    raise AppError(
+                        "transcribe_timeout",
+                        "Preparing the audio took too long. Try again in a moment.",
+                        status_code=504,
+                    ) from exc
+                except httpx.HTTPError as exc:
+                    raise AppError(
+                        "transcribe_failed",
+                        "The platform did not deliver the audio. Try again later.",
+                        status_code=502,
+                    ) from exc
+
+                if response.status_code in (403, 410):
+                    raise AppError(
+                        "transcribe_failed",
+                        "The media URL expired. Refresh the link and try again.",
+                        status_code=502,
+                    )
+                if response.status_code != 200:
+                    raise AppError(
+                        "transcribe_failed",
+                        f"The platform returned HTTP {response.status_code}.",
+                        status_code=502,
+                    )
+
+                for hop in response.history:
+                    if not _validate_tiktok_hop(hop.url.hostname):
+                        raise AppError(
+                            "transcribe_failed",
+                            "The media URL redirected outside TikTok's CDN.",
+                            status_code=422,
+                        )
+
+                downloaded = 0
+                with target.open("wb") as f:
+                    async for chunk in response.aiter_bytes(1024 * 1024):
+                        if chunk:
+                            f.write(chunk)
+                            downloaded += len(chunk)
+
+        try:
+            if timeout:
+                await asyncio.wait_for(_stream(), timeout=timeout)
+            else:
+                await _stream()
+        except asyncio.TimeoutError:
+            target.unlink(missing_ok=True)
+            raise AppError(
+                "transcribe_timeout",
+                "Preparing the audio took too long. Try again in a moment.",
+                status_code=504,
+            ) from None
+        except AppError:
+            target.unlink(missing_ok=True)
+            raise
+
+        size = target.stat().st_size
+        if size <= 0:
+            target.unlink(missing_ok=True)
+            raise AppError(
+                "transcribe_failed", "The prepared audio was empty. Try again.", 502
+            )
+        return target
+
     async def download_audio(
         self,
         url: str,
@@ -1360,6 +1566,21 @@ class YtDlpService:
             )
 
         workdir.mkdir(parents=True, exist_ok=True, mode=0o700)
+
+        # TikTok transcription audio: stream music_url or play_url directly.
+        if platform is Platform.TIKTOK:
+            media = await resolve_tiktok(url, self.settings)
+            audio_url = media.music_url or media.play_url
+            if not audio_url:
+                raise AppError(
+                    "transcribe_failed",
+                    "The platform did not return an audio track for this link.",
+                    status_code=502,
+                )
+            return await self._download_tiktok_audio(
+                audio_url, workdir, on_progress, self.settings.transcribe_timeout_seconds or None
+            )
+
         common_args = [
             "--newline",
             "--progress",
@@ -1520,6 +1741,14 @@ class YtDlpService:
                 "service_unavailable",
                 "The caption service is not configured. The site operator needs to install yt-dlp.",
                 status_code=503,
+            )
+
+        # TikTok has no caption tracks via the fast resolver.
+        if platform is Platform.TIKTOK:
+            raise AppError(
+                "captions_unavailable",
+                "The platform did not return that caption track. It may have been removed.",
+                status_code=404,
             )
 
         workdir.mkdir(parents=True, exist_ok=True, mode=0o700)

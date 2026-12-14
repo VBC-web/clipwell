@@ -37,6 +37,7 @@ class OptionPlan:
     bitrate_kbps: int | None = None
     audio_format: str | None = None
     audio_quality: str | None = None
+    direct_url: str | None = None
 
 
 def _as_int(value: Any) -> int | None:

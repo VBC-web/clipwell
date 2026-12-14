@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import httpx
 import json
 from pathlib import Path
 from typing import Any
@@ -135,26 +136,134 @@ def test_playlist_guard_does_not_reject_a_carousel_tweet(base_settings, media_in
     assert result.options
 
 
-def test_tiktok_extraction_uses_ytdlp(monkeypatch, base_settings, media_info: dict[str, Any]) -> None:
+def test_tiktok_extraction_uses_fast_resolver(monkeypatch, base_settings) -> None:
+    """TikTok extraction uses the direct+tikwm resolver, not yt-dlp."""
+
+    from app.tiktok import TikTokMedia
+
     service = YtDlpService(base_settings)
-    calls: list[tuple[str, Platform | None]] = []
+    yt_dlp_calls = []
 
-    def forbidden_fast_path(*args, **kwargs):
-        raise AssertionError("TikTok extraction must not use a third-party metadata API")
+    async def exploding_run_json(*args, **kwargs):
+        yt_dlp_calls.append(args)
+        raise AssertionError("yt-dlp must not be invoked for TikTok extraction")
 
-    async def fake_run_json(url: str, platform: Platform | None = None, **kwargs):
-        calls.append((url, platform))
-        return media_info
+    monkeypatch.setattr(service, "_run_json", exploding_run_json)
 
-    monkeypatch.setattr(service, "_resolve_tiktok_fast", forbidden_fast_path, raising=False)
-    monkeypatch.setattr(service, "_run_json", fake_run_json)
+    media = TikTokMedia(
+        video_id="123456789",
+        title="Test TikTok",
+        author_unique_id="testuser",
+        duration_seconds=30,
+        cover_url="https://cdn.tiktokcdn.com/cover.jpg",
+        play_url="https://cdn.tiktokcdn-us.com/play.mp4",
+        wmplay_url="https://cdn.tiktokcdn.com/wm.mp4",
+        music_url="https://cdn.tiktokcdn-in.com/music.mp3",
+        play_size=1000000,
+        wm_size=1200000,
+        height=720,
+        is_photo=False,
+    )
+
+    async def fake_resolve_tiktok(url, s):
+        return media
+
+    monkeypatch.setattr(
+        "app.extractor.resolve_tiktok",
+        fake_resolve_tiktok,
+    )
 
     result = asyncio.run(
         service.extract("https://www.tiktok.com/@creator/video/123456789", Platform.TIKTOK)
     )
 
     assert result.platform is Platform.TIKTOK
-    assert calls == [("https://www.tiktok.com/@creator/video/123456789", Platform.TIKTOK)]
+    assert result.title == "Test TikTok"
+    assert result.uploader == "testuser"
+    assert result.duration_seconds == 30
+    assert result.captions == []
+    assert yt_dlp_calls == []
+    option_ids = [o.id for o in result.options]
+    assert "vnowm" in option_ids
+    assert "vwm" in option_ids
+    assert "audio-original" in option_ids
+
+
+def test_tiktok_extraction_photo_is_rejected(monkeypatch, base_settings) -> None:
+    """TikTok photo posts raise unsupported_media."""
+
+    from app.tiktok import TikTokMedia
+
+    service = YtDlpService(base_settings)
+
+    media = TikTokMedia(
+        video_id="photo123",
+        title=None,
+        author_unique_id=None,
+        duration_seconds=None,
+        cover_url=None,
+        play_url=None,
+        wmplay_url=None,
+        music_url=None,
+        play_size=None,
+        wm_size=None,
+        height=None,
+        is_photo=True,
+    )
+
+    async def fake_resolve_tiktok(url, s):
+        return media
+
+    monkeypatch.setattr(
+        "app.extractor.resolve_tiktok",
+        fake_resolve_tiktok,
+    )
+
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(
+            service.extract("https://www.tiktok.com/@creator/photo/123", Platform.TIKTOK)
+        )
+    assert excinfo.value.code == "unsupported_media"
+    assert excinfo.value.status_code == 422
+
+
+def test_tiktok_duration_limit(monkeypatch, base_settings) -> None:
+    """TikTok duration limit is enforced."""
+
+    from app.tiktok import TikTokMedia
+
+    settings = base_settings.model_copy(update={"max_duration_seconds": 60})
+    service = YtDlpService(settings)
+
+    media = TikTokMedia(
+        video_id="long123",
+        title="Long TikTok",
+        author_unique_id="user",
+        duration_seconds=300,
+        cover_url=None,
+        play_url="https://cdn.tiktokcdn-us.com/play.mp4",
+        wmplay_url=None,
+        music_url=None,
+        play_size=None,
+        wm_size=None,
+        height=None,
+        is_photo=False,
+    )
+
+    async def fake_resolve_tiktok(url, s):
+        return media
+
+    monkeypatch.setattr(
+        "app.extractor.resolve_tiktok",
+        fake_resolve_tiktok,
+    )
+
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(
+            service.extract("https://www.tiktok.com/@creator/video/long123", Platform.TIKTOK)
+        )
+    assert excinfo.value.code == "media_too_long"
+    assert excinfo.value.status_code == 422
 
 
 def test_twitch_and_kick_skip_duration_limit(base_settings, media_info: dict[str, Any]) -> None:
@@ -444,54 +553,396 @@ def test_warm_pot_provider_reports_failure(base_settings) -> None:
     assert service.pot_provider_ready is False
 
 
-def test_hedged_extraction_returns_fast_primary(base_settings, monkeypatch) -> None:
-    service = YtDlpService(base_settings)
-    calls: list[list[str] | None] = []
+def test_tiktok_direct_universal_data(monkeypatch) -> None:
+    """Direct resolver parses __UNIVERSAL_DATA_FOR_REHYDRATION__."""
 
-    async def fake_run(url, platform=None, timeout=None, extra_args=None, player_client=None):
-        calls.append(extra_args)
-        return {"id": "primary"}
+    from app.tiktok import _resolve_direct
 
-    monkeypatch.setattr(service, "_run_json", fake_run)
-    info = asyncio.run(
-        service._run_json_hedged(
-            "https://www.tiktok.com/@creator/video/1",
-            Platform.TIKTOK,
-            fallback_args=["fallback"],
-            head_start=0.2,
+    html = (
+        '<html><body><script id="SIGI_STATE"></script>'
+        '<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">'
+        '{"__DEFAULT_SCOPE__":{"webapp":{"video-detail":{"itemInfo":{"itemStruct":{'
+        '"id":"vid123","desc":"Hello world","author":{"uniqueId":"testuser"},'
+        '"duration":45,"video":{'
+        '"downloadAddrs":["https://cdn.tiktokcdn-us.com/play.mp4"],'
+        '"playAddr":{"url":"https://cdn.tiktokcdn.com/wm.mp4"},'
+        '"downloadAddr":{"url":"https://cdn.tiktokcdn-eu.com/alt.mp4"},'
+        '"dynamicCover":{"url":"https://cdn.tiktokcdn.com/cover.jpg"},'
+        '"cover":{"url":"https://cdn.tiktokcdn.com/cover2.jpg"},'
+        '"originCover":{"url":"https://cdn.tiktokcdn-in.com/cover3.jpg"},'
+        '"height":720},'
+        '"music":{"playUrl":"https://cdn.tiktokcdn.com/music.mp3"}}}}}}}'
+        "</script></body></html>"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=html)
+
+    transport = httpx.MockTransport(handler)
+    media = asyncio.run(_resolve_direct("https://www.tiktok.com/@user/video/vid123", transport=transport))
+
+    assert media.video_id == "vid123"
+    assert media.title == "Hello world"
+    assert media.author_unique_id == "testuser"
+    assert media.duration_seconds == 45
+    assert media.play_url == "https://cdn.tiktokcdn-us.com/play.mp4"
+    assert media.wmplay_url == "https://cdn.tiktokcdn.com/wm.mp4"
+    assert media.music_url == "https://cdn.tiktokcdn.com/music.mp3"
+    assert media.cover_url == "https://cdn.tiktokcdn.com/cover.jpg"
+    assert media.height == 720
+    assert media.is_photo is False
+
+
+def test_tiktok_direct_sigi_state(monkeypatch) -> None:
+    """Direct resolver falls back to legacy SIGI_STATE."""
+
+    from app.tiktok import _resolve_direct
+
+    html = (
+        '<html><body>'
+        '<script id="SIGI_STATE">'
+        '{"ItemModule":{"vid456":{'
+        '"desc":"Sigi video","author":{"uniqueId":"sigiuser"},'
+        '"duration":30,"video":{'
+        '"downloadAddrs":["https://cdn.tiktokcdn.com/sigi.mp4"],'
+        '"playAddr":{"url":"https://cdn.tiktokcdn-us.com/sigiwm.mp4"},'
+        '"height":1080},'
+        '"music":{"playUrl":"https://cdn.tiktokcdn-eu.com/sigimusic.mp3"}}}}'
+        "</script></body></html>"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=html)
+
+    transport = httpx.MockTransport(handler)
+    media = asyncio.run(_resolve_direct("https://www.tiktok.com/@user/video/vid456", transport=transport))
+
+    assert media.video_id == "vid456"
+    assert media.title == "Sigi video"
+    assert media.author_unique_id == "sigiuser"
+    assert media.play_url == "https://cdn.tiktokcdn.com/sigi.mp4"
+    assert media.height == 1080
+
+
+def test_tiktok_direct_regex_fallback(monkeypatch) -> None:
+    """Direct resolver uses regex fallback when no JSON is present."""
+
+    from app.tiktok import _resolve_direct
+
+    html = (
+        '<html><body>'
+        '"playAddr":"https://cdn.tiktokcdn-us.com/regexplay.mp4",'
+        '"uniqueId":"regexuser","desc":"Regex video","duration":60'
+        "</body></html>"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=html)
+
+    transport = httpx.MockTransport(handler)
+    media = asyncio.run(_resolve_direct("https://www.tiktok.com/@user/video/vid789", transport=transport))
+
+    assert media.video_id == "vid789"
+    assert media.title == "Regex video"
+    assert media.author_unique_id == "regexuser"
+    assert media.duration_seconds == 60
+    assert media.play_url == "https://cdn.tiktokcdn-us.com/regexplay.mp4"
+
+
+def test_tiktok_direct_geo_redirect(monkeypatch) -> None:
+    """Direct resolver fails fast on /in/about region landing."""
+
+    from app.tiktok import _resolve_direct
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<html>Region blocked</html>")
+
+    transport = httpx.MockTransport(handler)
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(_resolve_direct("https://www.tiktok.com/in/about/vid", transport=transport))
+    assert excinfo.value.code == "geo_blocked"
+    assert excinfo.value.status_code == 422
+
+
+def test_tiktok_direct_shell_page(monkeypatch) -> None:
+    """Direct resolver fails on shell page without data."""
+
+    from app.tiktok import _resolve_direct
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<html>captcha verify</html>")
+
+    transport = httpx.MockTransport(handler)
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(_resolve_direct("https://www.tiktok.com/@user/video/vid", transport=transport))
+    assert excinfo.value.code == "platform_blocked"
+    assert excinfo.value.status_code == 502
+
+
+def test_tiktok_direct_403(monkeypatch) -> None:
+    """Direct resolver maps 403 to platform_blocked."""
+
+    from app.tiktok import _resolve_direct
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, text="Forbidden")
+
+    transport = httpx.MockTransport(handler)
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(_resolve_direct("https://www.tiktok.com/@user/video/vid", transport=transport))
+    assert excinfo.value.code == "platform_blocked"
+    assert excinfo.value.status_code == 502
+
+
+def test_tiktok_tikwm_success(monkeypatch, base_settings) -> None:
+    """tikwm API success maps fields correctly."""
+
+    from app.tiktok import _resolve_tikwm
+
+    payload = {
+        "code": 0,
+        "msg": "success",
+        "data": {
+            "video_id": "tikwm1",
+            "title": "Tikwm video",
+            "duration": 50,
+            "author": {"unique_id": "tikwmuser"},
+            "cover": "https://cdn.tiktokcdn.com/tikwmcover.jpg",
+            "play": "https://cdn.tiktokcdn-us.com/tikwmplay.mp4",
+            "wmplay": "https://cdn.tiktokcdn.com/tikwmwm.mp4",
+            "size": 2000000,
+            "wm_size": 2200000,
+            "music": {"play_url": "https://cdn.tiktokcdn-eu.com/tikwmmusic.mp3"},
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "url=" in str(request.url)
+        return httpx.Response(200, json=payload)
+
+    transport = httpx.MockTransport(handler)
+    media = asyncio.run(
+        _resolve_tikwm(
+            "https://www.tiktok.com/@user/video/tikwm1",
+            base_settings,
+            transport=transport,
         )
     )
 
-    assert info["id"] == "primary"
-    # The healthy host answers before the head start elapses, so no duplicate
-    # request is made.
-    assert calls == [None]
+    assert media.video_id == "tikwm1"
+    assert media.title == "Tikwm video"
+    assert media.author_unique_id == "tikwmuser"
+    assert media.duration_seconds == 50
+    assert media.play_url == "https://cdn.tiktokcdn-us.com/tikwmplay.mp4"
+    assert media.wmplay_url == "https://cdn.tiktokcdn.com/tikwmwm.mp4"
+    assert media.music_url == "https://cdn.tiktokcdn-eu.com/tikwmmusic.mp3"
+    assert media.play_size == 2000000
+    assert media.wm_size == 2200000
 
 
-def test_hedged_extraction_uses_fallback_when_primary_stalls(
-    base_settings, monkeypatch
-) -> None:
-    service = YtDlpService(base_settings)
-    calls: list[list[str] | None] = []
+def test_tiktok_tikwm_code_not_zero(monkeypatch, base_settings) -> None:
+    """tikwm API code != 0 maps to unavailable/private_media."""
 
-    async def fake_run(url, platform=None, timeout=None, extra_args=None, player_client=None):
-        calls.append(extra_args)
-        if extra_args is None:
-            await asyncio.sleep(5)
-            return {"id": "slow"}
-        return {"id": "fast"}
+    from app.tiktok import _resolve_tikwm
 
-    monkeypatch.setattr(service, "_run_json", fake_run)
-    info = asyncio.run(
-        service._run_json_hedged(
-            "https://www.tiktok.com/@creator/video/1",
-            Platform.TIKTOK,
-            fallback_args=["fallback"],
-            head_start=0.05,
+    payload = {"code": -1, "msg": "video has been deleted", "data": {}}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=payload)
+
+    transport = httpx.MockTransport(handler)
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(
+            _resolve_tikwm(
+                "https://www.tiktok.com/@user/video/deleted",
+                base_settings,
+                transport=transport,
+            )
+        )
+    assert excinfo.value.code == "private_media"
+    assert excinfo.value.status_code == 422
+
+
+def test_tiktok_tikwm_photo(monkeypatch, base_settings) -> None:
+    """tikwm photo payload (images, no play) => is_photo."""
+
+    from app.tiktok import _resolve_tikwm
+
+    payload = {
+        "code": 0,
+        "msg": "success",
+        "data": {
+            "video_id": "photo1",
+            "title": "Photo post",
+            "author": {"unique_id": "photouser"},
+            "images": ["https://cdn.tiktokcdn.com/img1.jpg"],
+            "cover": "https://cdn.tiktokcdn.com/photocover.jpg",
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=payload)
+
+    transport = httpx.MockTransport(handler)
+    media = asyncio.run(
+        _resolve_tikwm(
+            "https://www.tiktok.com/@user/video/photo1",
+            base_settings,
+            transport=transport,
         )
     )
 
-    assert info["id"] == "fast"
-    assert calls == [None, ["fallback"]]
+    assert media.is_photo is True
+    assert media.play_url is None
+    assert media.wmplay_url is None
+
+
+def test_tiktok_tikwm_disabled(base_settings) -> None:
+    """tikwm disabled raises extraction_failed."""
+
+    from app.tiktok import _resolve_tikwm
+
+    settings = base_settings.model_copy(update={"tikwm_api_base_url": ""})
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(
+            _resolve_tikwm(
+                "https://www.tiktok.com/@user/video/x",
+                settings,
+            )
+        )
+    assert excinfo.value.code == "extraction_failed"
+    assert excinfo.value.status_code == 502
+
+
+def test_tiktok_resolver_race(monkeypatch, base_settings) -> None:
+    """Race mode returns first success and cancels loser."""
+
+    from app.tiktok import TikTokMedia, resolve_tiktok
+
+    service_settings = base_settings.model_copy(update={"tiktok_provider": "race"})
+
+    direct_calls = []
+    tikwm_calls = []
+
+    async def slow_direct(url, **kwargs):
+        direct_calls.append(url)
+        await asyncio.sleep(10)
+        return TikTokMedia(
+            video_id="slow", title=None, author_unique_id=None, duration_seconds=None,
+            cover_url=None, play_url=None, wmplay_url=None, music_url=None,
+            play_size=None, wm_size=None, height=None, is_photo=False,
+        )
+
+    async def fast_tikwm(url, settings, **kwargs):
+        tikwm_calls.append(url)
+        return TikTokMedia(
+            video_id="fast", title="Fast", author_unique_id="u", duration_seconds=10,
+            cover_url=None, play_url="https://cdn.tiktokcdn-us.com/fast.mp4",
+            wmplay_url=None, music_url=None, play_size=None, wm_size=None, height=None,
+            is_photo=False,
+        )
+
+    monkeypatch.setattr("app.tiktok._resolve_direct", slow_direct)
+    monkeypatch.setattr("app.tiktok._resolve_tikwm", fast_tikwm)
+
+    media = asyncio.run(resolve_tiktok("https://www.tiktok.com/@user/video/x", service_settings))
+    assert media.video_id == "fast"
+    assert len(tikwm_calls) == 1
+    assert len(direct_calls) == 1  # started but cancelled
+
+
+def test_tiktok_resolver_fallback(monkeypatch, base_settings) -> None:
+    """Fallback mode tries direct first, then tikwm."""
+
+    from app.tiktok import TikTokMedia, resolve_tiktok
+
+    service_settings = base_settings.model_copy(update={"tiktok_provider": "fallback"})
+
+    calls = []
+
+    async def failing_direct(url, **kwargs):
+        calls.append("direct")
+        raise AppError("extraction_failed", "direct failed", status_code=502)
+
+    async def succeeding_tikwm(url, settings, **kwargs):
+        calls.append("tikwm")
+        return TikTokMedia(
+            video_id="fb", title="Fallback", author_unique_id=None, duration_seconds=5,
+            cover_url=None, play_url="https://cdn.tiktokcdn-us.com/fb.mp4",
+            wmplay_url=None, music_url=None, play_size=None, wm_size=None, height=None,
+            is_photo=False,
+        )
+
+    monkeypatch.setattr("app.tiktok._resolve_direct", failing_direct)
+    monkeypatch.setattr("app.tiktok._resolve_tikwm", succeeding_tikwm)
+
+    media = asyncio.run(resolve_tiktok("https://www.tiktok.com/@user/video/x", service_settings))
+    assert media.video_id == "fb"
+    assert calls == ["direct", "tikwm"]
+
+
+def test_tiktok_resolver_single_modes(monkeypatch, base_settings) -> None:
+    """Direct-only and tikwm-only modes work."""
+
+    from app.tiktok import TikTokMedia, resolve_tiktok
+
+    media = TikTokMedia(
+        video_id="single", title=None, author_unique_id=None, duration_seconds=None,
+        cover_url=None, play_url="https://cdn.tiktokcdn-us.com/single.mp4",
+        wmplay_url=None, music_url=None, play_size=None, wm_size=None, height=None,
+        is_photo=False,
+    )
+
+    calls = []
+    async def direct_only(url, **kwargs):
+        calls.append("direct")
+        return media
+
+    async def tikwm_only(url, settings, **kwargs):
+        calls.append("tikwm")
+        return media
+
+    for mode, expected_call in [("direct", "direct"), ("tikwm", "tikwm")]:
+        settings = base_settings.model_copy(update={"tiktok_provider": mode})
+        monkeypatch.setattr("app.tiktok._resolve_direct", direct_only)
+        monkeypatch.setattr("app.tiktok._resolve_tikwm", tikwm_only)
+        calls.clear()
+        result = asyncio.run(resolve_tiktok("https://www.tiktok.com/@user/video/x", settings))
+        assert result.video_id == "single"
+        assert calls == [expected_call]
+
+
+def test_tiktok_resolver_both_fail(monkeypatch, base_settings) -> None:
+    """Both providers fail => extraction_failed."""
+
+    from app.tiktok import resolve_tiktok
+
+    settings = base_settings.model_copy(update={"tiktok_provider": "race"})
+
+    async def fail_both(*args, **kwargs):
+        raise AppError("extraction_failed", "no data", status_code=502)
+
+    monkeypatch.setattr("app.tiktok._resolve_direct", fail_both)
+    monkeypatch.setattr("app.tiktok._resolve_tikwm", fail_both)
+
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(resolve_tiktok("https://www.tiktok.com/@user/video/x", settings))
+    assert excinfo.value.code == "extraction_failed"
+
+
+def test_cdn_validation_rejects_evil_urls() -> None:
+    """CDN suffix validation rejects non-TikTok and non-https URLs."""
+
+    from app.tiktok import _validate_cdn_url
+
+    assert _validate_cdn_url("https://cdn.tiktokcdn.com/video.mp4") == "https://cdn.tiktokcdn.com/video.mp4"
+    assert _validate_cdn_url("https://cdn.tiktokcdn-us.com/video.mp4") == "https://cdn.tiktokcdn-us.com/video.mp4"
+    assert _validate_cdn_url("https://cdn.tiktokcdn-eu.com/video.mp4") == "https://cdn.tiktokcdn-eu.com/video.mp4"
+    assert _validate_cdn_url("https://cdn.tiktokcdn-in.com/video.mp4") == "https://cdn.tiktokcdn-in.com/video.mp4"
+    assert _validate_cdn_url("http://cdn.tiktokcdn.com/video.mp4") is None  # not https
+    assert _validate_cdn_url("https://evil.example/video.mp4") is None  # not tiktokcdn
+    assert _validate_cdn_url("https://cdn.tiktokcdn.com.evil.example/video.mp4") is None
+    assert _validate_cdn_url(None) is None
+    assert _validate_cdn_url("") is None
 
 

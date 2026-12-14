@@ -3,11 +3,11 @@ uvicorn[standard]>=0.30,<1.0
 pydantic>=2.9,<3.0
 pydantic-settings>=2.6,<3.0
 yt-dlp==2026.12.12
-# Browser TLS impersonation for yt-dlp. TikTok's extractor requests
-# impersonation on every page fetch; without this library yt-dlp silently falls
-# back to a plain libcurl fingerprint, TikTok serves a shell page instead of the
-# video, and the link fails as "unavailable" no matter which server it runs on.
-# The range mirrors yt-dlp's own curl-cffi extra so the two stay compatible.
+# Browser TLS impersonation for yt-dlp. Kept for non-TikTok platforms
+# (YouTube/IG/FB/X) that still use yt-dlp; TikTok now uses the direct+tikwm
+# resolver via httpx instead.
 curl-cffi>=0.10,<0.18
+# Async HTTP client for the TikTok fast resolver (direct page scrape + tikwm API).
+httpx>=0.27,<1
 bgutil-ytdlp-pot-provider>=2.0.2,<3.0
 faster-whisper>=1.1,<2.0

@@ -222,6 +222,7 @@ class JobManager:
                     job.platform,
                     player_client=job.player_client,
                     info_json=job.info_json,
+                    direct_url=job.plan.direct_url,
                 )
 
                 # Trim segment if requested (TrimTube pattern: FFmpeg -c copy,

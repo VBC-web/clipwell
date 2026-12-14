@@ -51,7 +51,13 @@ class Settings(BaseSettings):
     remote_components: str | None = "ejs:github"
     force_ipv4: bool = False
     auto_update_ytdlp: bool = False
-    tiktok_api_hostname: str = "api22-normal-c-useast2a.tiktokv.com"
+    # TikTok fast resolver: direct page scrape + tikwm API fallback.
+    # Provider modes: race (default), fallback, direct, tikwm.
+    tiktok_provider: str = "race"
+    tikwm_api_base_url: str = "https://www.tikwm.com/api/"
+    tiktok_direct_connect_timeout_seconds: int = 5
+    tiktok_direct_read_timeout_seconds: int = 10
+    tikwm_timeout_seconds: int = 15
 
     extract_timeout_seconds: int = 60
     caption_timeout_seconds: int = 75
