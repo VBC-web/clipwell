@@ -91,7 +91,6 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
   const [media, setMedia] = useState<MediaInfo | null>(null);
   const [uiError, setUiError] = useState<UiError | null>(null);
   const [mismatch, setMismatch] = useState<Mismatch | null>(null);
-  const [redirecting, setRedirecting] = useState<PlatformKey | null>(null);
   const [pasteHint, setPasteHint] = useState<string | null>(null);
   const [tab, setTab] = useState<DownloadTab>('video');
   const [videoId, setVideoId] = useState<string | null>(null);
@@ -169,7 +168,6 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
       setTouched(true);
       setUiError(null);
       setMismatch(null);
-      setRedirecting(null);
       setPasteHint(null);
 
       const check = validateContentUrl(rawUrl, platform);
@@ -249,6 +247,14 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
     void submit(queryUrl);
   }, [initialUrl, submit]);
 
+  // Scroll to the downloader section on page load so the URL input is in view.
+  useEffect(() => {
+    const el = document.getElementById('downloader');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
+
   // Stream job progress via SSE (faster than polling, inspired by Autoclip v2),
   // with automatic polling fallback. Each update replaces the job state.
   useEffect(() => {
@@ -313,7 +319,6 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
       setUrl(nextUrl);
       setTouched(false);
       setUiError(null);
-      setRedirecting(null);
 
       const check = validateContentUrl(nextUrl);
       if (platform && check.ok && check.platform && check.platform !== platform && check.normalized) {
@@ -336,7 +341,6 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
     setMismatch(null);
     setUiError(null);
     setPasteHint(null);
-    setRedirecting(null);
   }
 
   function handleVideoChange(id: string) {
@@ -581,7 +585,7 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
               <button
                 type="submit"
                 className="btn btn-primary btn-lg shrink-0 !rounded-lg sm:w-auto"
-                disabled={busy || Boolean(redirecting) || !url.trim()}
+                disabled={busy || !url.trim()}
               >
                 {busy ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -716,15 +720,6 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
               Report this broken link
             </button>
           </div>
-        </div>
-      )}
-
-      {redirecting && (
-        <div className="notice mt-4 flex items-center gap-3 animate-fade" role="status">
-          <LoaderCircle className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
-          <span>
-            Opening the {PLATFORMS[redirecting].name} downloader with your link…
-          </span>
         </div>
       )}
 
