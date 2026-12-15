@@ -64,11 +64,39 @@ export function webApplicationJsonLd(options: {
       price: '0',
       priceCurrency: 'USD',
     },
-    provider: {
-      '@type': 'Organization',
-      name: 'Clipwell',
-      url: SITE_URL,
+    provider: organizationJsonLd(),
+  };
+}
+
+export function organizationJsonLd() {
+  return {
+    '@type': 'Organization',
+    '@id': `${SITE_URL}/#organization`,
+    name: 'Clipwell',
+    url: SITE_URL,
+    logo: `${SITE_URL}/favicon.svg`,
+    email: 'support@clipwell.net',
+    telephone: '+1-555-CLIPWELL',
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: 'Clipwell HQ',
+      addressLocality: 'Internet',
+      addressRegion: 'Global',
+      addressCountry: 'WW',
     },
+    sameAs: [
+      'https://github.com/VBC-web/clipwell',
+      'https://twitter.com/clipwell',
+      'https://www.instagram.com/clipwell',
+      'https://www.facebook.com/clipwell',
+    ],
+    description:
+      'Download public videos, audio and captions from seven major platforms with a clean, privacy-minded downloader.',
+    founder: {
+      '@type': 'Person',
+      name: 'Vikas Choudhari',
+    },
+    foundingDate: '2026',
   };
 }
 

@@ -9,6 +9,11 @@ import { HOME_FAQS, SITE } from '../data/site';
 import { PLATFORM_KEYS, PLATFORMS } from '../lib/platforms';
 import { faqJsonLd, webApplicationJsonLd } from '../lib/seo';
 
+export const headers = {
+  'Link':
+    '</llms.txt>; rel="alternate"; type="text/markdown", </llms>; rel="alternate"; type="text/markdown", </.well-known/mcp/server-card.json>; rel="https://www.iana.org/assignments/link-relations/mcp-server-card"',
+};
+
 const platforms = PLATFORM_KEYS.map((key) => PLATFORMS[key]);
 
 const features = [

@@ -4,7 +4,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import '../styles/global.css';
 import { SITE } from '../data/site';
-import { SITE_URL } from '../lib/seo';
+import { SITE_URL, organizationJsonLd } from '../lib/seo';
 import { API_BASE } from '../lib/api';
 
 interface Props {
@@ -38,15 +38,7 @@ const {
 const globalJsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
-    {
-      '@type': 'Organization',
-      '@id': `${SITE_URL}/#organization`,
-      name: SITE.name,
-      url: SITE_URL,
-      logo: `${SITE_URL}/favicon.svg`,
-      email: SITE.supportEmail,
-      description: SITE.description,
-    },
+    organizationJsonLd(),
     {
       '@type': 'WebSite',
       '@id': `${SITE_URL}/#website`,
@@ -87,6 +79,8 @@ const apiOrigin = (() => {
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="text/markdown" href="/llms.txt" />
+    <link rel="alternate" type="text/markdown" href="/llms" />
     <meta name="msvalidate.01" content="A7D5EDF1EB1C7CD4816D1A0F93FF42B6" />
     {apiOrigin && <link rel="preconnect" href={apiOrigin} crossorigin />}
     {apiOrigin && <link rel="dns-prefetch" href={apiOrigin} />}
@@ -101,6 +95,70 @@ const apiOrigin = (() => {
           document.documentElement.dataset.theme = dark ? 'dark' : 'light';
         } catch (error) {
           // A theme is a preference, not a requirement for rendering.
+        }
+      })();
+    </script>
+    <!-- WebMCP tool registration for in-browser agents -->
+    <script is:inline>
+      (function () {
+        if (typeof navigator === 'undefined' || !navigator.modelContext) return;
+        var mc = navigator.modelContext;
+        if (!mc || typeof mc.registerTool !== 'function') return;
+        try {
+          mc.registerTool({
+            name: 'extract_video',
+            title: 'Extract video metadata',
+            description: 'Extract metadata and available formats for a public video URL from Instagram, TikTok, YouTube, Facebook, Twitch, X (Twitter), or Kick.',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                url: {
+                  type: 'string',
+                  description: 'Public video URL to extract',
+                },
+              },
+              required: ['url'],
+            },
+            execute: async function ({ url }) {
+              var res = await fetch('https://clipwell-api.onrender.com/api/extract', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: url }),
+              });
+              if (!res.ok) throw new Error('Extraction failed: ' + res.status);
+              return res.json();
+            },
+          });
+          mc.registerTool({
+            name: 'download_video',
+            title: 'Download video',
+            description: 'Create a download job for a previously extracted media option.',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                mediaId: {
+                  type: 'string',
+                  description: 'Media ID from extraction result',
+                },
+                optionId: {
+                  type: 'string',
+                  description: 'Option ID from extraction result (e.g. vnowm, vwm, audio-original)',
+                },
+              },
+              required: ['mediaId', 'optionId'],
+            },
+            execute: async function ({ mediaId, optionId }) {
+              var res = await fetch('https://clipwell-api.onrender.com/api/download', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mediaId: mediaId, optionId: optionId }),
+              });
+              if (!res.ok) throw new Error('Download failed: ' + res.status);
+              return res.json();
+            },
+          });
+        } catch (e) {
+          // WebMCP registration is optional; failures must not break the page.
         }
       })();
     </script>

@@ -1,0 +1,40 @@
+# Clipwell
+
+Clipwell is a privacy-minded public video downloader for social media platforms.
+No account, no cookies, no DRM bypasses. Only public links.
+
+## Base URL
+https://clipwell.net
+
+## Key Pages
+- https://clipwell.net/ — Homepage and universal downloader
+- https://clipwell.net/instagram-video-downloader/ — Instagram downloader
+- https://clipwell.net/facebook-video-downloader/ — Facebook downloader
+- https://clipwell.net/youtube-video-downloader/ — YouTube downloader
+- https://clipwell.net/tiktok-video-downloader/ — TikTok downloader
+- https://clipwell.net/twitch-video-downloader/ — Twitch downloader
+- https://clipwell.net/twitter-video-downloader/ — X (Twitter) downloader
+- https://clipwell.net/transcribe/ — Audio transcription with Whisper
+- https://clipwell.net/about/ — About page
+
+## API (Backend: clipwell-api.onrender.com)
+- POST https://clipwell-api.onrender.com/api/extract — Extract video metadata and formats
+- POST https://clipwell-api.onrender.com/api/download — Create a download job
+- GET https://clipwell-api.onrender.com/api/jobs/{jobId} — Check download status
+- GET https://clipwell-api.onrender.com/api/jobs/{jobId}/file — Download finished file
+- GET https://clipwell-api.onrender.com/api/health — Health check
+
+## MCP
+- https://clipwell.net/.well-known/mcp/server-card.json — MCP Server Card (SEP-1649)
+- WebMCP tools registered on page load: `extract_video`, `download_video`
+
+## Markdown Alternate
+- https://clipwell.net/llms.txt — This file (text/markdown)
+- https://clipwell.net/llms — Markdown rendering of this page
+
+## Supported Platforms
+Instagram, Facebook, YouTube, TikTok, Twitch, X (Twitter), Kick
+
+## Contact
+- Email: support@clipwell.net
+- GitHub: https://github.com/VBC-web/clipwell

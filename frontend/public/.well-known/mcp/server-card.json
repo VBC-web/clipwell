@@ -1,0 +1,94 @@
+{
+  "version": "1.0",
+  "name": "Clipwell",
+  "description": "Public video downloader for social media platforms. Extracts metadata and downloads public videos from Instagram, TikTok, YouTube, Facebook, Twitch, X (Twitter), and Kick.",
+  "endpoint": "https://clipwell-api.onrender.com/api/extract",
+  "protocol": "mcp",
+  "transport": "http",
+  "authentication": {
+    "type": "none"
+  },
+  "capabilities": {
+    "tools": [
+      {
+        "name": "extract_video",
+        "title": "Extract video metadata",
+        "description": "Extract metadata and available formats for a public video URL from Instagram, TikTok, YouTube, Facebook, Twitch, X (Twitter), or Kick.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "Public video URL to extract",
+              "example": "https://www.tiktok.com/@creator/video/123456789"
+            }
+          },
+          "required": ["url"]
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "mediaId": { "type": "string" },
+            "platform": { "type": "string" },
+            "sourceUrl": { "type": "string" },
+            "title": { "type": "string" },
+            "description": { "type": "string" },
+            "uploader": { "type": "string" },
+            "durationSeconds": { "type": "number" },
+            "thumbnailUrl": { "type": "string" },
+            "videoOptions": { "type": "array" },
+            "audioOptions": { "type": "array" },
+            "captions": { "type": "array" }
+          }
+        }
+      },
+      {
+        "name": "download_video",
+        "title": "Download video",
+        "description": "Create a download job for a previously extracted media option.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mediaId": {
+              "type": "string",
+              "description": "Media ID from extraction result"
+            },
+            "optionId": {
+              "type": "string",
+              "description": "Option ID from extraction result (e.g. vnowm, vwm, audio-original)"
+            }
+          },
+          "required": ["mediaId", "optionId"]
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "jobId": { "type": "string" },
+            "status": { "type": "string" },
+            "progress": { "type": "number" },
+            "stage": { "type": "string" }
+          }
+        }
+      }
+    ],
+    "resources": [
+      {
+        "name": "llms.txt",
+        "uri": "https://clipwell.net/llms.txt",
+        "description": "Site summary and key page links for AI agents",
+        "mimeType": "text/markdown"
+      },
+      {
+        "name": "Health Check",
+        "uri": "https://clipwell-api.onrender.com/api/health",
+        "description": "Backend health status",
+        "mimeType": "application/json"
+      }
+    ]
+  },
+  "contact": {
+    "email": "support@clipwell.net",
+    "url": "https://clipwell.net/contact/"
+  },
+  "documentation": "https://github.com/VBC-web/clipwell"
+}
