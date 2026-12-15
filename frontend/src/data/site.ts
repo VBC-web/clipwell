@@ -11,9 +11,9 @@ export const SITE = {
   dmcaEmail: 'dmca@clipwell.net',
   lastUpdated: 'November 7, 2026',
   defaultTitle:
-    'Clipwell — Download Public Videos from YouTube, TikTok, Instagram & More',
+    'Clipwell – Download Videos from Social Media',
   defaultDescription:
-    'Paste a public video link from YouTube, Instagram, TikTok, Twitch, X, Facebook or Kick. Choose only the formats available, with captions and audio when the source provides them.',
+    'Download videos from Instagram, TikTok, YouTube, Facebook and more with Clipwell. Save public videos easily in a few simple steps.',
 } as const;
 
 export const NAV_LINKS = [
