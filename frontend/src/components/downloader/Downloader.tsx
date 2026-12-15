@@ -190,12 +190,6 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
         return;
       }
 
-      if (isHome && !transcribeOnly) {
-        setRedirecting(check.platform);
-        window.location.assign(platformPathWithUrl(check.platform, check.normalized));
-        return;
-      }
-
       setBusy(true);
       setMedia(null);
       setJob(null);
