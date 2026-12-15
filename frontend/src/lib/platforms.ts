@@ -256,7 +256,9 @@ function looksLikeTwitch(url: URL): boolean {
 }
 
 function looksLikeTwitter(path: string): boolean {
-  return /^\/(?:i\/)?(?:web\/)?status\/\d+/i.test(path);
+  // Keep in sync with _looks_like_twitter in the API: /<user>/status/<id>
+  // (optionally followed by /video/<n>), /i/status/<id>, /i/web/status/<id>.
+  return /^\/(?:i\/(?:web\/)?status|[^/]+\/status)\/\d+/i.test(path);
 }
 
 /**
