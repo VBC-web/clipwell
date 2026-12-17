@@ -1,7 +1,6 @@
 # Clipwell
 
-Clipwell is a privacy-minded public video downloader for social media platforms.
-No account, no cookies, no DRM bypasses. Only public links.
+> Clipwell is a privacy-minded public video downloader for social media platforms. No account, no cookies, no DRM bypasses. Only public links.
 
 ## Base URL
 https://clipwell.net
