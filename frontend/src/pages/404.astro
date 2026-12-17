@@ -50,4 +50,53 @@ const platforms = PLATFORM_KEYS.map((key) => PLATFORMS[key]);
       </div>
     </div>
   </section>
+
+  <section class="container-page mt-12 border-t border-line bg-accent-soft/55">
+    <div class="grid gap-8 lg:grid-cols-[0.6fr_1fr] lg:gap-16 py-12">
+      <div>
+        <p class="eyebrow">Why a link might not work</p>
+        <h2 class="display-section mt-3">Common reasons you landed here</h2>
+        <ul class="mt-6 space-y-3 text-sm leading-relaxed text-soft">
+          <li>
+            <span class="mt-1 h-1.5 w-1.5 flex-none rounded-full bg-accent"></span>
+            The URL was typed incorrectly or copied incompletely.
+          </li>
+          <li>
+            <span class="mt-1 h-1.5 w-1.5 flex-none rounded-full bg-accent"></span>
+            The post was deleted, made private, or is behind a login wall. Clipwell only works with public links.
+          </li>
+          <li>
+            <span class="mt-1 h-1.5 w-1.5 flex-none rounded-full bg-accent"></span>
+            The platform changed its URL format and the old link no longer resolves.
+          </li>
+          <li>
+            <span class="mt-1 h-1.5 w-1.5 flex-none rounded-full bg-accent"></span>
+            The page you bookmarked was a temporary download job that has already expired.
+          </li>
+        </ul>
+      </div>
+      <div>
+        <p class="eyebrow">What to try next</p>
+        <h2 class="display-section mt-3">Get back to downloading</h2>
+        <ul class="mt-6 space-y-3 text-sm leading-relaxed text-soft">
+          <li>
+            <span class="mt-1 h-1.5 w-1.5 flex-none rounded-full bg-accent"></span>
+            Open the original post in a private browser window. If it doesn't play there, it's not public.
+          </li>
+          <li>
+            <span class="mt-1 h-1.5 w-1.5 flex-none rounded-full bg-accent"></span>
+            Copy the link directly from the platform's share button, not from your browser's address bar if it was modified.
+          </li>
+          <li>
+            <span class="mt-1 h-1.5 w-1.5 flex-none rounded-full bg-accent"></span>
+            Go to the downloader for the right platform and paste the link there.
+          </li>
+          <li>
+            <span class="mt-1 h-1.5 w-1.5 flex-none rounded-full bg-accent"></span>
+            If a link still fails, it may be a platform-side restriction that Clipwell cannot bypass.
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
 </BaseLayout>

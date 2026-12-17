@@ -9,5 +9,3 @@ Allow: /
 Disallow: /api/
 
 Sitemap: https://clipwell.net/sitemap-index.xml
-
-Content-Signal: search=yes, ai-train=no

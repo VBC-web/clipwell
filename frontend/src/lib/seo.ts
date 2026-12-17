@@ -59,11 +59,6 @@ export function webApplicationJsonLd(options: {
     operatingSystem: 'Any',
     browserRequirements: 'Requires JavaScript for downloads',
     isAccessibleForFree: true,
-    offers: {
-      '@type': 'Offer',
-      price: '0',
-      priceCurrency: 'USD',
-    },
     provider: organizationJsonLd(),
   };
 }
@@ -76,7 +71,6 @@ export function organizationJsonLd() {
     url: SITE_URL,
     logo: `${SITE_URL}/favicon.svg`,
     email: 'support@clipwell.net',
-    telephone: '+1-555-CLIPWELL',
     address: {
       '@type': 'PostalAddress',
       streetAddress: 'Clipwell HQ',
