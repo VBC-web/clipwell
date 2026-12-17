@@ -4,7 +4,7 @@ export const tiktok: PlatformContent = {
   key: 'tiktok',
   metaTitle: 'TikTok Video Downloader | Clipwell',
   metaDescription:
-    'Save public TikTok videos in the formats TikTok exposes. View creator details, copy descriptions and download captions when available. Photo posts and private videos are unsupported.',
+    'Save public TikTok videos in formats TikTok exposes. View creator details and download captions. Photo posts and private videos unsupported.',
   eyebrow: 'TikTok downloader',
   headline: 'Save the clip.',
   headlineAccent: 'Keep the context.',
