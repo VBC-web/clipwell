@@ -2,7 +2,7 @@ import type { PlatformContent } from './types';
 
 export const instagram: PlatformContent = {
   key: 'instagram',
-  metaTitle: 'Instagram Video Downloader — Save Public Reels | Clipwell',
+  metaTitle: 'Instagram Video Downloader | Clipwell',
   metaDescription:
     'Download public Instagram Reels, feed videos and IGTV in the qualities Instagram exposes. Save audio and captions when available. No login, no private posts.',
   eyebrow: 'Instagram downloader',

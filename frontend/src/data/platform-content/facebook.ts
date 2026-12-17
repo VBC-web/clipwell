@@ -2,7 +2,7 @@ import type { PlatformContent } from './types';
 
 export const facebook: PlatformContent = {
   key: 'facebook',
-  metaTitle: 'Facebook Video Downloader — Save Public Videos | Clipwell',
+  metaTitle: 'Facebook Video Downloader | Clipwell',
   metaDescription:
     'Download public Facebook videos, Reels and Watch posts in the qualities Facebook provides. Copy descriptions and captions when available. Public links only.',
   eyebrow: 'Facebook downloader',

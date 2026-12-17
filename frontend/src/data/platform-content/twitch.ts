@@ -2,7 +2,7 @@ import type { PlatformContent } from './types';
 
 export const twitch: PlatformContent = {
   key: 'twitch',
-  metaTitle: 'Twitch Video Downloader — Save VODs & Clips | Clipwell',
+  metaTitle: 'Twitch Video Downloader | Clipwell',
   metaDescription:
     'Download public Twitch VODs, highlights and clips in the qualities Twitch exposes. No live capture, no chat, no account login. See available formats before saving.',
   eyebrow: 'Twitch downloader',

@@ -2,7 +2,7 @@ import type { PlatformContent } from './types';
 
 export const tiktok: PlatformContent = {
   key: 'tiktok',
-  metaTitle: 'TikTok Video Downloader — Save Public Videos | Clipwell',
+  metaTitle: 'TikTok Video Downloader | Clipwell',
   metaDescription:
     'Save public TikTok videos in the formats TikTok exposes. View creator details, copy descriptions and download captions when available. Photo posts and private videos are unsupported.',
   eyebrow: 'TikTok downloader',
