@@ -107,10 +107,19 @@ def test_facebook_page_video_links_are_accepted() -> None:
         "https://www.facebook.com/radiokicksfm/videos/3676516585958356/",
         "https://www.facebook.com/somepage/videos/1234567890/",
         "https://www.facebook.com/somepage/posts/1234567890",
+        "https://www.facebook.com/somepage/reel/1234567890/",
+        "https://www.facebook.com/somepage/reels/1234567890/",
+        "https://www.facebook.com/somepage/clip/1234567890/",
+        "https://www.facebook.com/somepage/clips/1234567890/",
         "https://www.facebook.com/permalink.php?story_fbid=1077001088599311&id=1000",
         "https://www.facebook.com/video.php?v=1234567890",
         "https://www.facebook.com/watch/live/?v=1234567890",
         "https://www.facebook.com/reel/1234567890",
+        # Facebook app share links
+        "https://www.facebook.com/share/r/1AbCdEfGhIjK/",
+        "https://www.facebook.com/share/v/1AbCdEfGhIjK/",
+        "https://www.facebook.com/share/1AbCdEfGhIjK/",
+        "https://m.facebook.com/somepage/videos/1234567890/",
     ):
         assert validate_url(url).platform is Platform.FACEBOOK
 

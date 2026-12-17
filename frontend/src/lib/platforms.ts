@@ -213,10 +213,21 @@ function looksLikeInstagram(path: string): boolean {
   return /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:p|reel|reels|tv|share)\//i.test(path);
 }
 
+// Facebook video URL shapes accepted by the backend url_policy._FACEBOOK_ITEM
+// and _FACEBOOK_QUERYPage regexes. Keep these in sync with the backend.
+const _FACEBOOK_ITEM = /^(?:[^/]+\/(?:videos|posts|reel|reels|clip|clips)\/[^/]+|groups\/[^/]+\/(?:permalink|posts)\/[^/]+|(?:\/videos|\/reel|\/reels|\/share|\/watchparty)\/[^/]+|\/events\/[^/]+)/i;
+const _FACEBOOK_QUERY_PAGE = /^(?:(?:permalink\.php|video\/video\.php|video\.php|video\/embed|story\.php|watch(?:\/live)?)\/?$)/i;
+
 function looksLikeFacebook(url: URL): boolean {
   const host = url.hostname.toLowerCase();
   if (host.endsWith('fb.watch')) return url.pathname.length > 1;
-  return /^\/(?:watch|reel|reels|videos|share\/v|story\.php)/i.test(url.pathname);
+  const path = url.pathname || '/';
+  // Query pages like video.php?v=..., permalink.php?story_fbid=..., watch/?v=...
+  if (_FACEBOOK_QUERY_PAGE.test(path)) {
+    return /(?:^|&)(?:v|video_id|story_fbid)=/.test(url.search);
+  }
+  // Page-nested videos: /<page>/videos/<id>, /<page>/reel/<id>, etc.
+  return _FACEBOOK_ITEM.test(path);
 }
 
 function looksLikeYouTube(url: URL): boolean {
@@ -284,7 +295,8 @@ export function validateContentUrl(
       break;
     case 'facebook':
       isMediaCandidate = looksLikeFacebook(url);
-      hint = 'Use the direct link to a public Facebook video, reel or Watch page.';
+      hint =
+        'Use the direct link to a public Facebook video, reel or Watch page. App share links (facebook.com/share/…) are followed automatically.';
       break;
     case 'youtube':
       isMediaCandidate = looksLikeYouTube(url);
