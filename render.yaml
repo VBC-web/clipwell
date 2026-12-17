@@ -107,9 +107,9 @@ services:
         value: public, max-age=604800
 
 # Keep the Render backend warm: free/starter tiers spin down after inactivity.
-# Ping /api/health every 14 minutes so the service never goes cold.
+# Ping /api/health every 10 minutes so the service never goes cold.
 crons:
   - description: "Keep clipwell-api alive"
-    schedule: "*/14 * * * *"
+    schedule: "*/10 * * * *"
     command: "curl -fsS https://clipwell-api.onrender.com/api/health >/dev/null 2>&1 || true"
     service: clipwell-api
