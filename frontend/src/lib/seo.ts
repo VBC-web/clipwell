@@ -59,7 +59,9 @@ export function webApplicationJsonLd(options: {
     operatingSystem: 'Any',
     browserRequirements: 'Requires JavaScript for downloads',
     isAccessibleForFree: true,
-    provider: organizationJsonLd(),
+    provider: {
+      '@id': `${SITE_URL}/#organization`,
+    },
   };
 }
 
@@ -69,15 +71,8 @@ export function organizationJsonLd() {
     '@id': `${SITE_URL}/#organization`,
     name: 'Clipwell',
     url: SITE_URL,
-    logo: `${SITE_URL}/favicon.svg`,
+    logo: `${SITE_URL}/og/clipwell-og.png`,
     email: 'support@clipwell.net',
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: 'Clipwell HQ',
-      addressLocality: 'Internet',
-      addressRegion: 'Global',
-      addressCountry: 'WW',
-    },
     sameAs: [
       'https://github.com/VBC-web/clipwell',
       'https://twitter.com/clipwell',
