@@ -107,7 +107,7 @@ const pageJsonLd = [
               ))}
             </ul>
             <div class="mt-4 border-t border-line pt-3">
-              <p class="text-[0.68rem] font-[700] uppercase tracking-[0.08em] text-muted">Public links only</p>
+              <p class="text-[0.68rem] font-bold uppercase tracking-[0.08em] text-muted">Public links only</p>
               <p class="mt-1 text-xs leading-relaxed text-soft">
                 Private posts, login walls and DRM-protected media are intentionally unsupported.
               </p>
@@ -216,7 +216,7 @@ const pageJsonLd = [
       <div class="grid gap-10 lg:grid-cols-[0.5fr_1.5fr] lg:gap-16">
         <div class="lg:sticky lg:top-28 lg:self-start">
           <p class="eyebrow">The longer read</p>
-          <h2 id="guide-heading" class="display-section mt-3 !text-[clamp(1.8rem,2.7vw,2.5rem)]">
+          <h2 id="guide-heading" class="display-section mt-3 text-[clamp(1.8rem,2.7vw,2.5rem)]!">
             {content.article.title}
           </h2>
           <p class="mt-4 text-xs leading-relaxed text-muted">
@@ -225,7 +225,7 @@ const pageJsonLd = [
         </div>
 
         <article class="prose-editorial max-w-2xl">
-          <p class="!text-[1.05rem] text-soft">{content.article.intro}</p>
+          <p class="text-[1.05rem]! text-soft">{content.article.intro}</p>
           {content.article.sections.map((section) => (
             <section>
               <h3>{section.heading}</h3>
