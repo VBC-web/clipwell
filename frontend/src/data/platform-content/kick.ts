@@ -4,7 +4,7 @@ export const kick: PlatformContent = {
   key: 'kick',
   metaTitle: 'Kick Video Downloader | Clipwell',
   metaDescription:
-    'Download public Kick VODs and clips with the formats Kick exposes. View stream details and save the available file. Live channels are not recorded. Public links only.',
+    'Download public Kick VODs and clips in the formats Kick exposes. Save available files. Public links only.',
   eyebrow: 'Kick downloader',
   headline: 'Kick VODs and clips,',
   headlineAccent: 'ready when you are.',

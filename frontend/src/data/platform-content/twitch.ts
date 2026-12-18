@@ -4,7 +4,7 @@ export const twitch: PlatformContent = {
   key: 'twitch',
   metaTitle: 'Twitch Video Downloader | Clipwell',
   metaDescription:
-    'Download public Twitch VODs, highlights and clips in the qualities Twitch exposes. No live capture, no chat, no account login. See available formats before saving.',
+    'Download public Twitch VODs, highlights and clips in the qualities Twitch exposes. Public links only.',
   eyebrow: 'Twitch downloader',
   headline: 'Twitch VODs and clips,',
   headlineAccent: 'without screen recording.',

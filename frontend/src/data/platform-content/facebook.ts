@@ -4,7 +4,7 @@ export const facebook: PlatformContent = {
   key: 'facebook',
   metaTitle: 'Facebook Video Downloader | Clipwell',
   metaDescription:
-    'Download public Facebook videos, Reels and Watch posts in the qualities Facebook provides. Copy descriptions and captions when available. Public links only.',
+    'Download public Facebook videos, Reels and Watch posts in the qualities Facebook provides. Public links only.',
   eyebrow: 'Facebook downloader',
   headline: 'Out of the feed,',
   headlineAccent: 'into your files.',

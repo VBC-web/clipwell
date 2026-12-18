@@ -4,7 +4,7 @@ export const twitter: PlatformContent = {
   key: 'twitter',
   metaTitle: 'X (Twitter) Video Downloader | Clipwell',
   metaDescription:
-    'Download native video from public X (Twitter) posts in the qualities X exposes. Copy post text and captions when available. Private posts, Spaces and live video are unsupported.',
+    'Download native video from public X posts in the qualities X exposes. Copy post text and captions. Private posts unsupported.',
   eyebrow: 'X downloader',
   headline: 'From the post,',
   headlineAccent: 'not the timeline.',

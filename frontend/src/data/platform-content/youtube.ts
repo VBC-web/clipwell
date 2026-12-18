@@ -4,7 +4,7 @@ export const youtube: PlatformContent = {
   key: 'youtube',
   metaTitle: 'YouTube Video Downloader | Clipwell',
   metaDescription:
-    'Download public YouTube videos and Shorts in available resolutions, or save audio and captions. Clipwell shows only real formats and explains platform restrictions.',
+    'Download public YouTube videos and Shorts in available resolutions. Save audio and captions. Real formats only.',
   eyebrow: 'YouTube downloader',
   headline: 'See the formats.',
   headlineAccent: 'Keep the video.',

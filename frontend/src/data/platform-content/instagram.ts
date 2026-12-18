@@ -4,7 +4,7 @@ export const instagram: PlatformContent = {
   key: 'instagram',
   metaTitle: 'Instagram Video Downloader | Clipwell',
   metaDescription:
-    'Download public Instagram Reels, feed videos and IGTV in the qualities Instagram exposes. Save audio and captions when available. No login, no private posts.',
+    'Download public Instagram Reels, feed videos and IGTV in the qualities Instagram exposes. Public links only.',
   eyebrow: 'Instagram downloader',
   headline: 'Save the Reels',
   headlineAccent: 'worth keeping.',
