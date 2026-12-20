@@ -34,8 +34,7 @@ Backend base URL: `https://clipwell-api.onrender.com`
 
 ## Markdown alternates
 
-- [llms.txt](https://clipwell.net/llms.txt): This file.
-- [llms.md](https://clipwell.net/llms.md): Markdown version of this file served as `text/markdown`.
+- [llms.txt](https://clipwell.net/llms.txt): This file, served as `text/markdown`.
 - Request a page with `Accept: text/markdown` to receive the Markdown representation.
 
 ## Contact
