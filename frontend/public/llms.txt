@@ -1,39 +1,45 @@
 # Clipwell
 
-> Clipwell is a privacy-minded public video downloader for social media platforms. No account, no cookies, no DRM bypasses. Only public links.
+> Clipwell is a privacy-minded public video downloader for social media platforms. Paste a public video link, choose an available format, and download. No account, no cookies, no DRM bypasses.
 
-## Base URL
-https://clipwell.net
+Clipwell works with public links only and supports Instagram, Facebook, YouTube, TikTok, Twitch, X (Twitter), and Kick.
 
-## Key Pages
-- https://clipwell.net/ — Homepage and universal downloader
-- https://clipwell.net/instagram-video-downloader/ — Instagram downloader
-- https://clipwell.net/facebook-video-downloader/ — Facebook downloader
-- https://clipwell.net/youtube-video-downloader/ — YouTube downloader
-- https://clipwell.net/tiktok-video-downloader/ — TikTok downloader
-- https://clipwell.net/twitch-video-downloader/ — Twitch downloader
-- https://clipwell.net/twitter-video-downloader/ — X (Twitter) downloader
-- https://clipwell.net/transcribe/ — Audio transcription with Whisper
-- https://clipwell.net/about/ — About page
+## Key pages
 
-## API (Backend: clipwell-api.onrender.com)
-- POST https://clipwell-api.onrender.com/api/extract — Extract video metadata and formats
-- POST https://clipwell-api.onrender.com/api/download — Create a download job
-- GET https://clipwell-api.onrender.com/api/jobs/{jobId} — Check download status
-- GET https://clipwell-api.onrender.com/api/jobs/{jobId}/file — Download finished file
-- GET https://clipwell-api.onrender.com/api/health — Health check
+- [Homepage and universal downloader](https://clipwell.net/): Paste any supported public video URL and choose a format.
+- [Instagram video downloader](https://clipwell.net/instagram-video-downloader/): Download public Instagram posts, Reels, and videos.
+- [Facebook video downloader](https://clipwell.net/facebook-video-downloader/): Download public Facebook videos.
+- [YouTube video downloader](https://clipwell.net/youtube-video-downloader/): Download public YouTube videos in the formats YouTube exposes.
+- [TikTok video downloader](https://clipwell.net/tiktok-video-downloader/): Download public TikTok videos.
+- [Twitch video downloader](https://clipwell.net/twitch-video-downloader/): Download public Twitch clips and VODs.
+- [X (Twitter) video downloader](https://clipwell.net/twitter-video-downloader/): Download public videos from X (Twitter) posts.
+- [Kick video downloader](https://clipwell.net/kick-video-downloader/): Download public Kick clips and VODs.
+- [Audio transcription](https://clipwell.net/transcribe/): Transcribe public video audio with Whisper.
+- [About Clipwell](https://clipwell.net/about/): How Clipwell works and its privacy approach.
 
-## MCP
-- https://clipwell.net/.well-known/mcp/server-card.json — MCP Server Card (SEP-1649)
-- WebMCP tools registered on page load: `extract_video`, `download_video`
+## API
 
-## Markdown Alternate
-- https://clipwell.net/llms.txt — This file (text/markdown)
-- https://clipwell.net/llms — Markdown rendering of this page
+Backend base URL: `https://clipwell-api.onrender.com`
 
-## Supported Platforms
-Instagram, Facebook, YouTube, TikTok, Twitch, X (Twitter), Kick
+- [Extract video metadata and formats](https://clipwell-api.onrender.com/api/extract): `POST /api/extract` with `{ "url": "<public video URL>" }`.
+- [Create a download job](https://clipwell-api.onrender.com/api/download): `POST /api/download` with `{ "mediaId": "...", "optionId": "..." }`.
+- [Check download status](https://clipwell-api.onrender.com/api/jobs/{jobId}): `GET /api/jobs/{jobId}`.
+- [Download a finished file](https://clipwell-api.onrender.com/api/jobs/{jobId}/file): `GET /api/jobs/{jobId}/file`.
+- [Health check](https://clipwell-api.onrender.com/api/health): `GET /api/health`.
+
+## MCP and WebMCP
+
+- [MCP Server Card](https://clipwell.net/.well-known/mcp/server-card.json): Machine-readable description of the Clipwell MCP server and tools.
+- WebMCP tools registered on page load: `extract_video` and `download_video`.
+
+## Markdown alternates
+
+- [llms.txt](https://clipwell.net/llms.txt): This file.
+- [llms.md](https://clipwell.net/llms.md): Markdown version of this file served as `text/markdown`.
+- Request a page with `Accept: text/markdown` to receive the Markdown representation.
 
 ## Contact
+
 - Email: support@clipwell.net
-- GitHub: https://github.com/VBC-web/clipwell
+- [Contact page](https://clipwell.net/contact/)
+- [GitHub repository](https://github.com/VBC-web/clipwell)

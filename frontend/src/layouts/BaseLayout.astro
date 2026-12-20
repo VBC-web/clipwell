@@ -80,7 +80,7 @@ const apiOrigin = (() => {
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <link rel="alternate" type="text/markdown" href="/llms.txt" />
-    <link rel="alternate" type="text/markdown" href="/llms" />
+    <link rel="alternate" type="text/markdown" href="/llms.md" />
     <meta name="msvalidate.01" content="A7D5EDF1EB1C7CD4816D1A0F93FF42B6" />
     {apiOrigin && <link rel="preconnect" href={apiOrigin} crossorigin />}
     {apiOrigin && <link rel="dns-prefetch" href={apiOrigin} />}
@@ -101,64 +101,136 @@ const apiOrigin = (() => {
     <!-- WebMCP tool registration for in-browser agents -->
     <script is:inline>
       (function () {
-        if (typeof navigator === 'undefined' || !navigator.modelContext) return;
-        var mc = navigator.modelContext;
-        if (!mc || typeof mc.registerTool !== 'function') return;
-        try {
-          mc.registerTool({
-            name: 'extract_video',
-            title: 'Extract video metadata',
-            description: 'Extract metadata and available formats for a public video URL from Instagram, TikTok, YouTube, Facebook, Twitch, X (Twitter), or Kick.',
-            inputSchema: {
-              type: 'object',
-              properties: {
-                url: {
-                  type: 'string',
-                  description: 'Public video URL to extract',
-                },
-              },
-              required: ['url'],
-            },
-            execute: async function ({ url }) {
-              var res = await fetch('https://clipwell-api.onrender.com/api/extract', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ url: url }),
-              });
-              if (!res.ok) throw new Error('Extraction failed: ' + res.status);
-              return res.json();
-            },
+        var registered = false;
+
+        function serialize(value) {
+          try {
+            return JSON.stringify(value, null, 2);
+          } catch (error) {
+            return String(value);
+          }
+        }
+
+        function toolResult(text, isError) {
+          var result = { content: [{ type: 'text', text: text }] };
+          if (isError) result.isError = true;
+          return result;
+        }
+
+        async function postJson(path, payload) {
+          var res = await fetch('https://clipwell-api.onrender.com' + path, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
           });
-          mc.registerTool({
-            name: 'download_video',
-            title: 'Download video',
-            description: 'Create a download job for a previously extracted media option.',
-            inputSchema: {
-              type: 'object',
-              properties: {
-                mediaId: {
-                  type: 'string',
-                  description: 'Media ID from extraction result',
+          var data = null;
+          try {
+            data = await res.json();
+          } catch (error) {
+            // Non-JSON error bodies are handled below.
+          }
+          if (!res.ok) {
+            var message = (data && data.error && data.error.message) || 'Request failed with status ' + res.status + '.';
+            return toolResult(message, true);
+          }
+          return toolResult(serialize(data), false);
+        }
+
+        function buildTools() {
+          return [
+            {
+              name: 'extract_video',
+              description:
+                'Extract metadata and available formats for a public video URL from Instagram, TikTok, YouTube, Facebook, Twitch, X (Twitter), or Kick.',
+              inputSchema: {
+                type: 'object',
+                properties: {
+                  url: {
+                    type: 'string',
+                    description: 'Public video URL to extract',
+                  },
                 },
-                optionId: {
-                  type: 'string',
-                  description: 'Option ID from extraction result (e.g. vnowm, vwm, audio-original)',
-                },
+                required: ['url'],
               },
-              required: ['mediaId', 'optionId'],
+              execute: async function (input) {
+                var url = input && input.url;
+                if (!url) return toolResult('A public video URL is required.', true);
+                return postJson('/api/extract', { url: url });
+              },
             },
-            execute: async function ({ mediaId, optionId }) {
-              var res = await fetch('https://clipwell-api.onrender.com/api/download', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mediaId: mediaId, optionId: optionId }),
-              });
-              if (!res.ok) throw new Error('Download failed: ' + res.status);
-              return res.json();
+            {
+              name: 'download_video',
+              description: 'Create a download job for a previously extracted media option.',
+              inputSchema: {
+                type: 'object',
+                properties: {
+                  mediaId: {
+                    type: 'string',
+                    description: 'Media ID from extraction result',
+                  },
+                  optionId: {
+                    type: 'string',
+                    description: 'Option ID from extraction result (e.g. vnowm, vwm, audio-original)',
+                  },
+                },
+                required: ['mediaId', 'optionId'],
+              },
+              execute: async function (input) {
+                var mediaId = input && input.mediaId;
+                var optionId = input && input.optionId;
+                if (!mediaId || !optionId) {
+                  return toolResult('mediaId and optionId are required.', true);
+                }
+                return postJson('/api/download', { mediaId: mediaId, optionId: optionId });
+              },
             },
-          });
-        } catch (e) {
-          // WebMCP registration is optional; failures must not break the page.
+          ];
+        }
+
+        function ignoreRejection(value) {
+          if (value && typeof value.catch === 'function') value.catch(function () {});
+        }
+
+        function register() {
+          if (registered) return;
+          var mc;
+          try {
+            mc = typeof navigator !== 'undefined' ? navigator.modelContext : null;
+          } catch (error) {
+            return;
+          }
+          if (!mc) return;
+
+          var tools = buildTools();
+          if (typeof mc.registerTool === 'function') {
+            var accepted = 0;
+            for (var i = 0; i < tools.length; i++) {
+              try {
+                ignoreRejection(mc.registerTool(tools[i]));
+                accepted++;
+              } catch (error) {
+                // A rejected tool must not prevent the remaining tools from registering.
+              }
+            }
+            if (accepted > 0) registered = true;
+          } else if (typeof mc.provideContext === 'function') {
+            try {
+              ignoreRejection(mc.provideContext({ tools: tools }));
+              registered = true;
+            } catch (error) {
+              // Fall through to the load retry below.
+            }
+          }
+        }
+
+        // Register immediately, then retry once the document or window is ready
+        // if the browser exposes navigator.modelContext later.
+        register();
+        if (!registered) {
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', register, { once: true });
+          }
+          window.addEventListener('load', register, { once: true });
         }
       })();
     </script>

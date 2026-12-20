@@ -98,6 +98,9 @@ services:
       - path: /*
         name: Content-Security-Policy
         value: "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: https:; media-src 'self' https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https: http:;"
+      - path: /*
+        name: Link
+        value: '</llms.txt>; rel="alternate"; type="text/markdown", </llms.md>; rel="alternate"; type="text/markdown", </.well-known/mcp/server-card.json>; rel="https://www.iana.org/assignments/link-relations/mcp-server-card"'
       # Astro fingerprints everything under /_astro/, so it never changes.
       - path: /_astro/*
         name: Cache-Control

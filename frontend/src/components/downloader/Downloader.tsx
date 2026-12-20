@@ -545,7 +545,15 @@ export default function Downloader({ platform, initialUrl = '', className = '', 
         </div>
 
         <div className="p-4 md:p-6">
-          <form onSubmit={handleSubmit} noValidate>
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            {...({ toolname: 'clipwell_video_downloader' } as Record<string, string>)}
+            {...({
+              tooldescription:
+                'Extract available formats and download a public video from a supported social platform.',
+            } as Record<string, string>)}
+          >
             <label htmlFor={inputId} className="field-label">
               Video URL
             </label>

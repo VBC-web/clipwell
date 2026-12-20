@@ -1,0 +1,31 @@
+# Clipwell agent-readiness configuration for Apache / LiteSpeed static hosting.
+# Astro's static build cannot emit response headers on its own, so the RFC 8288
+# Link header and Markdown content negotiation are handled here.
+
+<IfModule mod_headers.c>
+  <Files "index.html">
+    Header always set Link "</llms.txt>; rel=\"alternate\"; type=\"text/markdown\", </llms.md>; rel=\"alternate\"; type=\"text/markdown\", </.well-known/mcp/server-card.json>; rel=\"https://www.iana.org/assignments/link-relations/mcp-server-card\""
+    Header always set Vary "Accept"
+  </Files>
+
+  <Files "llms.txt">
+    Header always set Content-Type "text/markdown; charset=utf-8"
+    Header always set Vary "Accept"
+  </Files>
+
+  <Files "llms.md">
+    Header always set Content-Type "text/markdown; charset=utf-8"
+  </Files>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Return the Markdown representation when an agent requests it.
+  RewriteCond %{HTTP_ACCEPT} text/markdown [NC]
+  RewriteCond %{REQUEST_URI} ^/$
+  RewriteRule ^$ /llms.txt [L]
+
+  # /llms and /llms/ are aliases for the Markdown document.
+  RewriteRule ^llms/?$ /llms.md [L]
+</IfModule>
