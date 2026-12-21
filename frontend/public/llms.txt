@@ -29,7 +29,7 @@ Backend base URL: `https://clipwell-api.onrender.com`
 
 ## MCP and WebMCP
 
-- [MCP Server Card](https://clipwell.net/.well-known/mcp/server-card.json): Machine-readable description of the Clipwell MCP server and tools.
+- [MCP Server Card](https://clipwell.net/.well-known/mcp/server-card.json): Machine-readable SEP-2127 card describing the Clipwell MCP server.
 - WebMCP tools registered on page load: `extract_video` and `download_video`.
 
 ## Markdown alternates
