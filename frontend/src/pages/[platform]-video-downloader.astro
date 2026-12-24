@@ -6,11 +6,13 @@ import Downloader from '../components/downloader/Downloader';
 import FaqSection from '../components/FaqSection.astro';
 import Icon from '../components/Icon.astro';
 import RelatedPlatforms from '../components/RelatedPlatforms.astro';
+import RelatedTools from '../components/RelatedTools.astro';
 import PlatformIcon from '../components/PlatformIcon.astro';
 import { PLATFORM_CONTENT } from '../data/platform-content';
 import type { PlatformContent } from '../data/platform-content';
 import { SITE } from '../data/site';
 import { PLATFORMS } from '../lib/platforms';
+import { toolsForPlatform } from '../data/tools';
 import {
   breadcrumbJsonLd,
   faqJsonLd,
@@ -33,6 +35,7 @@ interface Props {
 const { content } = Astro.props;
 const platform = PLATFORMS[content.key];
 const path = `/${platform.slug}/`;
+const hasRelatedTools = toolsForPlatform(content.key).length > 0;
 const breadcrumbs = [
   { label: 'Home', href: '/' },
   { label: `${platform.name} downloader` },
@@ -254,6 +257,12 @@ const pageJsonLd = [
       description={`Answers specific to ${platform.name} links, formats, captions and access limits.`}
     />
   </div>
+
+  {hasRelatedTools && (
+    <div class="container-page mt-16 md:mt-20">
+      <RelatedTools platform={content.key} />
+    </div>
+  )}
 
   <div class="container-page mt-16 md:mt-20">
     <RelatedPlatforms current={content.key} />

@@ -2,9 +2,9 @@ import type { PlatformContent } from './types';
 
 export const tiktok: PlatformContent = {
   key: 'tiktok',
-  metaTitle: 'TikTok Video Downloader | Clipwell',
+  metaTitle: 'TikTok Video Downloader - Videos & Captions | Clipwell',
   metaDescription:
-    'Save public TikTok videos in formats TikTok exposes. View creator details and download captions. Photo posts and private videos unsupported.',
+    'Save public TikTok videos in the formats TikTok exposes. Download timed captions (CC) when available and copy creator details. No login needed.',
   eyebrow: 'TikTok downloader',
   headline: 'Save the clip.',
   headlineAccent: 'Keep the context.',
@@ -67,6 +67,16 @@ export const tiktok: PlatformContent = {
     },
   ],
   faqs: [
+    {
+      question: 'How do I download a TikTok video with captions?',
+      answer:
+        'Paste the public TikTok link above and press Download. After TikTok is extracted, the post caption can be copied immediately. If the video includes a timed caption track (CC), Clipwell exposes it as a separate option that you can read and download as SRT or plain text. Auto-generated captions are not available on every post.',
+    },
+    {
+      question: 'Can I download a TikTok video without the app?',
+      answer:
+        'Yes. Copy the post link from TikTok or from a browser, paste it into Clipwell and download from the web page. No account or app is required. Private videos, friends-only posts and photo slideshows are not supported.',
+    },
     {
       question: 'Can I remove the TikTok watermark with Clipwell?',
       answer:

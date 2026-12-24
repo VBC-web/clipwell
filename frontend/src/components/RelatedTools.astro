@@ -1,0 +1,69 @@
+---
+import type { PlatformKey } from '../lib/platforms';
+import { relatedTools, toolsForPlatform, type ToolContent } from '../data/tools';
+
+interface Props {
+  slugs?: readonly string[];
+  platform?: PlatformKey;
+  current?: string;
+  title?: string;
+  description?: string;
+}
+
+const {
+  slugs,
+  platform,
+  current,
+  title = 'More Clipwell tools',
+  description = 'Focused tools for audio, Shorts, Reels and transcripts that use the same public-link workflow.',
+} = Astro.props;
+
+const resolved: ToolContent[] = slugs
+  ? relatedTools(slugs)
+  : platform
+    ? toolsForPlatform(platform)
+    : [];
+const tools = resolved.filter((tool) => tool.slug !== current);
+---
+
+{tools.length > 0 && (
+  <section class="section-rule" aria-labelledby="more-tools-heading">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="eyebrow">More tools</p>
+        <h2 id="more-tools-heading" class="display-section mt-3 !text-[clamp(1.9rem,3vw,2.7rem)]">
+          {title}
+        </h2>
+      </div>
+      <p class="max-w-sm text-sm leading-relaxed text-muted">{description}</p>
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {tools.map((tool) => (
+        <a
+          href={`/${tool.slug}/`}
+          class="group flex flex-col rounded-md border border-line bg-surface p-4 no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-surface-raised hover:shadow-card"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <p class="text-[0.62rem] font-[650] uppercase tracking-[0.1em] text-accent-ink">
+              {tool.eyebrow}
+            </p>
+            <svg
+              class="mt-0.5 h-4 w-4 flex-none text-muted transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent-ink"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M7 17 17 7M8 7h9v9"></path>
+            </svg>
+          </div>
+          <h3 class="mt-2.5 text-[0.98rem] font-[650] leading-tight">{tool.metaTitle.split(' - ')[0].split(' | ')[0]}</h3>
+          <p class="mt-1.5 text-[0.78rem] leading-relaxed text-soft">{tool.cardNote}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+)}

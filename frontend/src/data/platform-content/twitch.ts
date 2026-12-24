@@ -2,9 +2,9 @@ import type { PlatformContent } from './types';
 
 export const twitch: PlatformContent = {
   key: 'twitch',
-  metaTitle: 'Twitch Video Downloader | Clipwell',
+  metaTitle: 'Twitch Video Downloader - VODs & Clips | Clipwell',
   metaDescription:
-    'Download public Twitch VODs, highlights and clips in the qualities Twitch exposes. Public links only.',
+    'Download public Twitch VODs, highlights and clips in the qualities Twitch exposes. No login or extension. Public links only.',
   eyebrow: 'Twitch downloader',
   headline: 'Twitch VODs and clips,',
   headlineAccent: 'without screen recording.',
@@ -67,6 +67,21 @@ export const twitch: PlatformContent = {
     },
   ],
   faqs: [
+    {
+      question: 'How do I download a Twitch VOD?',
+      answer:
+        'Open the public VOD on Twitch and copy its link. VOD addresses use /videos/ followed by a numeric ID. Paste it into the field above, press Download, and choose one of the qualities Twitch exposes for that VOD. Subscriber-only and expired VODs are not supported.',
+    },
+    {
+      question: 'How do I download a Twitch clip?',
+      answer:
+        'Open the public clip and copy its link, which contains a clips.twitch.tv address or a /clip/ path with the clip identifier. Paste it above and press Download. Clips are separate transcodes, so the available quality list may be shorter than the original broadcast.',
+    },
+    {
+      question: 'Can I download a Twitch video as MP4?',
+      answer:
+        'The video options Clipwell lists are the renditions Twitch exposes for that VOD, highlight or clip, including MP4 streams where Twitch provides them. The actual format, resolution and size estimate appear beside each option before you download; Clipwell does not upscale or invent a format the source does not offer.',
+    },
     {
       question: 'Can Clipwell record a live Twitch stream?',
       answer:

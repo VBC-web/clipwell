@@ -3,9 +3,11 @@ import Logo from './Logo.astro';
 import PlatformIcon from './PlatformIcon.astro';
 import { LEGAL_LINKS, SITE } from '../data/site';
 import { PLATFORM_KEYS, PLATFORMS } from '../lib/platforms';
+import { TOOLS, TOOL_SLUGS } from '../data/tools';
 
 const year = new Date().getFullYear();
 const platforms = PLATFORM_KEYS.map((key) => PLATFORMS[key]);
+const tools = TOOL_SLUGS.map((slug) => TOOLS[slug]);
 ---
 
 <footer class="mt-20 border-t border-line bg-surface">
@@ -46,6 +48,11 @@ const platforms = PLATFORM_KEYS.map((key) => PLATFORMS[key]);
           <h2 class="font-sans text-[0.66rem] font-[600] uppercase tracking-[0.16em] text-muted">Clipwell</h2>
           <ul class="mt-4 grid gap-2.5 text-[0.82rem] font-[500] text-soft">
             <li><a href="/transcribe/" class="no-underline hover:text-accent-ink">Transcribe video</a></li>
+            {tools.map((tool) => (
+              <li>
+                <a href={`/${tool.slug}/`} class="no-underline hover:text-accent-ink">{tool.eyebrow}</a>
+              </li>
+            ))}
             <li><a href="/#how-it-works" class="no-underline hover:text-accent-ink">How it works</a></li>
             <li><a href="/#features" class="no-underline hover:text-accent-ink">Features</a></li>
             <li><a href="/#faq" class="no-underline hover:text-accent-ink">FAQ</a></li>

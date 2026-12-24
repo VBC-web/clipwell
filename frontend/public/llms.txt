@@ -17,6 +17,15 @@ Clipwell works with public links only and supports Instagram, Facebook, YouTube,
 - [Audio transcription](https://clipwell.net/transcribe/): Transcribe public video audio with Whisper.
 - [About Clipwell](https://clipwell.net/about/): How Clipwell works and its privacy approach.
 
+## Tools
+
+- [YouTube to MP3](https://clipwell.net/youtube-to-mp3/): Save the original audio track or convert a public YouTube video to MP3.
+- [TikTok to MP3](https://clipwell.net/tiktok-to-mp3/): Save the sound from a public TikTok video as original audio or MP3.
+- [YouTube Shorts downloader](https://clipwell.net/youtube-shorts-downloader/): Download public YouTube Shorts in the available resolutions.
+- [Instagram Reels downloader](https://clipwell.net/instagram-reels-downloader/): Download public Instagram Reels without logging in.
+- [YouTube transcript generator](https://clipwell.net/youtube-transcript-generator/): Generate a timestamped transcript from a public YouTube video.
+- [Video to text](https://clipwell.net/video-to-text/): Convert a public video link into a timestamped text transcript.
+
 ## API
 
 Backend base URL: `https://clipwell-api.onrender.com`

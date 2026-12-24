@@ -2,9 +2,9 @@ import type { PlatformContent } from './types';
 
 export const kick: PlatformContent = {
   key: 'kick',
-  metaTitle: 'Kick Video Downloader | Clipwell',
+  metaTitle: 'Kick Video Downloader - Clips & VODs | Clipwell',
   metaDescription:
-    'Download public Kick VODs and clips in the formats Kick exposes. Save available files. Public links only.',
+    'Download public Kick clips and VODs in the formats Kick exposes. Paste a Kick link, pick a format and save. No login, public links only.',
   eyebrow: 'Kick downloader',
   headline: 'Kick VODs and clips,',
   headlineAccent: 'ready when you are.',
@@ -67,6 +67,16 @@ export const kick: PlatformContent = {
     },
   ],
   faqs: [
+    {
+      question: 'How do I download a Kick clip?',
+      answer:
+        'Open the public clip on Kick and copy its link, which includes a clip identifier such as ?clip= or a /clip path. Paste it into the field above and press Download. Clipwell lists the formats Kick exposes for that clip so you can pick one and save it. A bare channel URL is not a clip link and will be rejected.',
+    },
+    {
+      question: 'How do I download a Kick VOD?',
+      answer:
+        'Open the public VOD or past broadcast and copy its address, which usually contains a video identifier such as ?video= or a /video path. Paste that link above and press Download. Only finished public VODs work; live channels and subscriber-only videos are not supported.',
+    },
     {
       question: 'Can Clipwell record a live Kick stream?',
       answer:

@@ -2,9 +2,9 @@ import type { PlatformContent } from './types';
 
 export const instagram: PlatformContent = {
   key: 'instagram',
-  metaTitle: 'Instagram Video Downloader | Clipwell',
+  metaTitle: 'Instagram Video Downloader - Reels & Captions | Clipwell',
   metaDescription:
-    'Download public Instagram Reels, feed videos and IGTV in the qualities Instagram exposes. Public links only.',
+    'Download public Instagram Reels, feed videos and IGTV in the qualities Instagram exposes. Copy post captions and save subtitles when available. No login.',
   eyebrow: 'Instagram downloader',
   headline: 'Save the Reels',
   headlineAccent: 'worth keeping.',
@@ -67,6 +67,16 @@ export const instagram: PlatformContent = {
     },
   ],
   faqs: [
+    {
+      question: 'How do I download an Instagram video with captions?',
+      answer:
+        'Paste the public post link above and press Download. The post description can be copied straight from the results panel. If Instagram publishes a timed subtitle track for the video, Clipwell loads it as captions you can read and download as SRT or plain text. If no subtitle track exists, the captions panel stays empty rather than inventing text.',
+    },
+    {
+      question: 'Can I download Instagram videos without logging in?',
+      answer:
+        'Yes. Clipwell does not ask for an Instagram account or cookies. The post itself must be public so the platform serves it without a session. Private accounts, close friends posts, stories and login-only Reels are not accessible.',
+    },
     {
       question: 'Can I download from a private Instagram account?',
       answer:
