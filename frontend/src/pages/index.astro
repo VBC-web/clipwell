@@ -3,13 +3,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Downloader from '../components/downloader/Downloader';
 import PlatformIcon from '../components/PlatformIcon.astro';
 import PlatformCard from '../components/PlatformCard.astro';
+import ToolCard from '../components/ToolCard.astro';
 import FaqSection from '../components/FaqSection.astro';
 import Icon from '../components/Icon.astro';
 import { HOME_FAQS, SITE } from '../data/site';
 import { PLATFORM_KEYS, PLATFORMS } from '../lib/platforms';
+import { TOOLS, FEATURED_TOOL_SLUGS } from '../data/tools';
 import { faqJsonLd, webApplicationJsonLd } from '../lib/seo';
 
 const platforms = PLATFORM_KEYS.map((key) => PLATFORMS[key]);
+const featuredTools = FEATURED_TOOL_SLUGS.map((slug) => TOOLS[slug]);
 
 const features = [
   {
@@ -171,6 +174,39 @@ const pageJsonLd = [
         <path d="M5 12h14M13 6l6 6-6 6"></path>
       </svg>
     </a>
+  </section>
+
+  <section
+    id="tools"
+    class="border-t border-line bg-surface/40 scroll-mt-24"
+    aria-labelledby="tools-heading"
+  >
+    <div class="container-page py-20 md:py-24">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Popular tools</p>
+          <h2 id="tools-heading" class="display-section mt-3">Audio, Shorts, Reels and transcripts</h2>
+        </div>
+        <div class="max-w-sm">
+          <p class="text-sm leading-relaxed text-muted">
+            Focused pages for the jobs people ask for most, all built on the same public-link
+            downloader.
+          </p>
+          <a
+            href="/tools/"
+            class="mt-3 inline-flex items-center gap-1.5 text-sm font-[650] text-accent-ink no-underline hover:underline"
+          >
+            See all tools
+            <Icon name="arrow" class="h-3.5 w-3.5" />
+          </a>
+        </div>
+      </div>
+      <div class="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {featuredTools.map((tool) => (
+          <ToolCard tool={tool} />
+        ))}
+      </div>
+    </div>
   </section>
 
   <section id="how-it-works" class="border-y border-line bg-surface/55 scroll-mt-24" aria-labelledby="how-heading">

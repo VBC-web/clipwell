@@ -1,0 +1,36 @@
+---
+import type { ToolContent } from '../data/tools';
+
+interface Props {
+  tool: ToolContent;
+  headingLevel?: 'h2' | 'h3';
+}
+
+const { tool, headingLevel = 'h3' } = Astro.props;
+const Heading = headingLevel;
+---
+
+<a
+  href={`/${tool.slug}/`}
+  class="group flex flex-col rounded-md border border-line bg-surface p-4 no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-surface-raised hover:shadow-card"
+>
+  <div class="flex items-start justify-between gap-3">
+    <p class="text-[0.62rem] font-[650] uppercase tracking-[0.1em] text-accent-ink">
+      {tool.eyebrow}
+    </p>
+    <svg
+      class="mt-0.5 h-4 w-4 flex-none text-muted transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent-ink"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M7 17 17 7M8 7h9v9"></path>
+    </svg>
+  </div>
+  <Heading class="mt-2.5 text-[0.98rem] font-[650] leading-tight">{tool.name}</Heading>
+  <p class="mt-1.5 text-[0.78rem] leading-relaxed text-soft">{tool.cardNote}</p>
+</a>

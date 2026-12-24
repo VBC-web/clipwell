@@ -2,9 +2,9 @@ import type { PlatformContent } from './types';
 
 export const twitter: PlatformContent = {
   key: 'twitter',
-  metaTitle: 'X (Twitter) Video Downloader | Clipwell',
+  metaTitle: 'X (Twitter) Video Downloader - MP4 Videos | Clipwell',
   metaDescription:
-    'Download native video from public X posts in the qualities X exposes. Copy post text and captions. Private posts unsupported.',
+    'Download native video from public X (Twitter) posts in the qualities X exposes. Copy post text and captions. No login. Private posts unsupported.',
   eyebrow: 'X downloader',
   headline: 'From the post,',
   headlineAccent: 'not the timeline.',

@@ -109,7 +109,7 @@ export const kick: PlatformContent = {
       'Kick’s viewing experience is simple, but its URLs are not always obvious. A page that looks like a video can be a live channel, and a clip can share the same path as the channel with only a query parameter to distinguish it. Getting the right URL is most of the battle.',
     sections: [
       {
-        heading: 'How to tell you have a VOD or clip',
+        heading: 'Kick clip downloader vs. Kick VOD downloader: which link do you have?',
         body: [
           'A VOD address identifies a past broadcast and usually includes a video parameter or a /video path. A clip link includes a clip identifier, commonly in a clip query parameter or a /clip path. If the address is simply the channel name, you are on the live page, even if a video is playing in a pinned player.',
           'Clipwell validates the shape of the link before extraction. That is deliberate: sending a channel URL to a media extractor can produce confusing errors or, worse, an unexpected long-running job. A direct rejection with an explanation is more useful.',

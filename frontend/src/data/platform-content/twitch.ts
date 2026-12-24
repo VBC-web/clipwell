@@ -114,7 +114,7 @@ export const twitch: PlatformContent = {
       'Twitch is built for live moments, but most of what people want to keep is already archived: a VOD, a highlight or a clip. Understanding which of those you have and what the platform exposes will save you from failed downloads and unrealistic quality expectations.',
     sections: [
       {
-        heading: 'VODs, highlights and clips are different assets',
+        heading: 'Twitch VOD downloader, clip downloader and highlights: what each link gives you',
         body: [
           'A VOD is the full replay of a broadcast, usually addressed with /videos/ and a numeric ID. A highlight is an edited excerpt the creator published. A clip is a short, separate transcode created by a viewer or the channel. Each can expose a different set of qualities and caption availability.',
           'Clipwell accepts the public URL for each. It does not convert a live channel into a VOD, and it does not discover a hidden highlight behind a channel page. The link needs to point at the asset you actually want.',

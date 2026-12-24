@@ -2,9 +2,9 @@ import type { PlatformContent } from './types';
 
 export const youtube: PlatformContent = {
   key: 'youtube',
-  metaTitle: 'YouTube Video Downloader | Clipwell',
+  metaTitle: 'YouTube Video Downloader - Videos, Shorts & MP4 | Clipwell',
   metaDescription:
-    'Download public YouTube videos and Shorts in available resolutions. Save audio and captions. Real formats only.',
+    'Download public YouTube videos, Shorts and live replays in the resolutions YouTube exposes. Save audio or captions. No signup or extension.',
   eyebrow: 'YouTube downloader',
   headline: 'See the formats.',
   headlineAccent: 'Keep the video.',

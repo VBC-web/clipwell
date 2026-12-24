@@ -14,6 +14,7 @@ Clipwell works with public links only and supports Instagram, Facebook, YouTube,
 - [Twitch video downloader](https://clipwell.net/twitch-video-downloader/): Download public Twitch clips and VODs.
 - [X (Twitter) video downloader](https://clipwell.net/twitter-video-downloader/): Download public videos from X (Twitter) posts.
 - [Kick video downloader](https://clipwell.net/kick-video-downloader/): Download public Kick clips and VODs.
+- [All Clipwell tools](https://clipwell.net/tools/): Index of every platform downloader, audio tool, Shorts/Reels downloader and transcript generator.
 - [Audio transcription](https://clipwell.net/transcribe/): Transcribe public video audio with Whisper.
 - [About Clipwell](https://clipwell.net/about/): How Clipwell works and its privacy approach.
 
@@ -21,10 +22,22 @@ Clipwell works with public links only and supports Instagram, Facebook, YouTube,
 
 - [YouTube to MP3](https://clipwell.net/youtube-to-mp3/): Save the original audio track or convert a public YouTube video to MP3.
 - [TikTok to MP3](https://clipwell.net/tiktok-to-mp3/): Save the sound from a public TikTok video as original audio or MP3.
+- [Instagram audio downloader](https://clipwell.net/instagram-audio-downloader/): Save audio from a public Instagram Reel when Instagram exposes an audio-only stream.
 - [YouTube Shorts downloader](https://clipwell.net/youtube-shorts-downloader/): Download public YouTube Shorts in the available resolutions.
 - [Instagram Reels downloader](https://clipwell.net/instagram-reels-downloader/): Download public Instagram Reels without logging in.
+- [Facebook Reels downloader](https://clipwell.net/facebook-reels-downloader/): Download public Facebook Reels in the quality Facebook exposes.
 - [YouTube transcript generator](https://clipwell.net/youtube-transcript-generator/): Generate a timestamped transcript from a public YouTube video.
+- [TikTok transcript generator](https://clipwell.net/tiktok-transcript-generator/): Transcribe a public TikTok video with Whisper and export SRT, VTT or TXT.
+- [Instagram transcript generator](https://clipwell.net/instagram-transcript-generator/): Transcribe a public Instagram Reel using captions when exposed or Whisper.
+- [Facebook transcript generator](https://clipwell.net/facebook-transcript-generator/): Generate a timestamped transcript from a public Facebook video or Reel.
+- [Twitch transcript generator](https://clipwell.net/twitch-transcript-generator/): Transcribe a public Twitch VOD or clip with timestamps.
+- [Kick transcript generator](https://clipwell.net/kick-transcript-generator/): Transcribe a public Kick VOD or clip with Whisper and timestamps.
 - [Video to text](https://clipwell.net/video-to-text/): Convert a public video link into a timestamped text transcript.
+
+## Guides
+
+- [How to download YouTube videos on iPhone](https://clipwell.net/how-to-download-youtube-videos-on-iphone/): Safari steps, where files land in the Files app, and public-link limits.
+- [How to download Instagram Reels](https://clipwell.net/how-to-download-instagram-reels/): Save a public Reel on iPhone, Android or desktop without an app or login.
 
 ## API
 

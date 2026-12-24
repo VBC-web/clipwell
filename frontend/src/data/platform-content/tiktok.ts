@@ -2,20 +2,20 @@ import type { PlatformContent } from './types';
 
 export const tiktok: PlatformContent = {
   key: 'tiktok',
-  metaTitle: 'TikTok Video Downloader - Videos & Captions | Clipwell',
+  metaTitle: 'TikTok Video Downloader - Videos & Sound | Clipwell',
   metaDescription:
-    'Save public TikTok videos in the formats TikTok exposes. Download timed captions (CC) when available and copy creator details. No login needed.',
+    'Save public TikTok videos in the formats TikTok exposes. Copy the post caption, save the video or audio, or transcribe the sound. No login needed.',
   eyebrow: 'TikTok downloader',
   headline: 'Save the clip.',
   headlineAccent: 'Keep the context.',
   intro: [
     'TikTok links are usually short, often shared through the app, and sometimes stripped of the information a downloader needs. Clipwell accepts standard video URLs and the common short share forms, then verifies that the result is a public video before asking for formats.',
-    'The download itself is only part of the job. The creator name, post description, duration, thumbnail and any caption tracks are shown alongside the file options so you can tell one clip from another. Photo posts, private videos and slideshows are not treated as videos.',
+    'The download itself is only part of the job. The creator name, post description, duration, thumbnail and available formats are shown alongside the file options so you can tell one clip from another. Photo posts, private videos and slideshows are not treated as videos.',
   ],
   glance: [
     'Public TikTok videos and short share links',
     'Available MP4 qualities and audio options',
-    'Description and caption access where exposed',
+    'Post description and creator details for context',
   ],
   steps: [
     {
@@ -28,7 +28,7 @@ export const tiktok: PlatformContent = {
     },
     {
       title: 'Choose from the real format list',
-      body: 'TikTok often exposes a small number of renditions. Pick the video quality or audio-only option that appears. The post description and captions can be copied separately from the download panel.',
+      body: 'TikTok often exposes a small number of renditions. Pick the video quality or audio-only option that appears. The post description can be copied separately from the download panel.',
     },
   ],
   features: [
@@ -45,8 +45,8 @@ export const tiktok: PlatformContent = {
       body: 'Clipwell saves the public video as TikTok serves it. It does not advertise watermark removal or alter creator attribution. If the source file includes a watermark, that is the file the platform exposed.',
     },
     {
-      title: 'Caption and description tools',
-      body: 'Copy the post caption for context, or load an available subtitle track and save it as SRT or TXT. When TikTok exposes neither, the interface tells you instead of producing an empty file.',
+      title: 'Post caption and transcript help',
+      body: 'Copy the post description for context. TikTok timed caption tracks are not exposed by Clipwell’s extractor, so for timestamped text open the TikTok transcript tool, which transcribes the sound with Whisper.',
     },
   ],
   problems: [
@@ -68,9 +68,9 @@ export const tiktok: PlatformContent = {
   ],
   faqs: [
     {
-      question: 'How do I download a TikTok video with captions?',
+      question: 'How do I download a TikTok video with its caption?',
       answer:
-        'Paste the public TikTok link above and press Download. After TikTok is extracted, the post caption can be copied immediately. If the video includes a timed caption track (CC), Clipwell exposes it as a separate option that you can read and download as SRT or plain text. Auto-generated captions are not available on every post.',
+        'Paste the public TikTok link above and press Download. The post caption — the description written under the video — is shown with the media and can be copied straight from the results panel. TikTok timed caption tracks (CC) are not exposed by Clipwell’s TikTok extractor; if you need timestamped text, use the TikTok transcript tool, which generates a transcript from the audio with Whisper.',
     },
     {
       question: 'Can I download a TikTok video without the app?',
@@ -125,8 +125,8 @@ export const tiktok: PlatformContent = {
       {
         heading: 'Captions are not the same as the post caption',
         body: [
-          'TikTok’s post caption is the text written under the video. Video captions are timed subtitles, often auto-generated. Clipwell can copy the post caption immediately and can load timed subtitles only when the source exposes a track. Mixing those two would make a messy result, so they occupy separate sections.',
-          'Auto captions can be wrong, especially with accents, music and overlapping speech. Treat them as a helpful draft. If accuracy matters, review the text before republishing or using it as an accessibility transcript.',
+          'TikTok’s post caption is the text written under the video. Video captions are timed subtitles, often auto-generated inside the app. Clipwell can copy the post caption immediately, but its TikTok resolver does not receive timed caption tracks, so it does not offer a CC download on this page.',
+          'For a timestamped transcript, the separate TikTok transcript tool sends the audio through Whisper. Speech recognition can be wrong, especially with accents, music and overlapping speech, so treat the result as a helpful draft and review it before republishing or using it as an accessibility transcript.',
         ],
       },
     ],

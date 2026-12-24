@@ -1,0 +1,188 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Breadcrumbs from './Breadcrumbs.astro';
+import FaqSection from './FaqSection.astro';
+import Icon from './Icon.astro';
+import RelatedTools from './RelatedTools.astro';
+import type { GuideContent } from '../data/guides';
+import {
+  breadcrumbJsonLd,
+  faqJsonLd,
+  howToJsonLd,
+  webPageJsonLd,
+} from '../lib/seo';
+
+interface Props {
+  guide: GuideContent;
+}
+
+const { guide } = Astro.props;
+const path = `/${guide.slug}/`;
+const breadcrumbs = [
+  { label: 'Home', href: '/' },
+  { label: 'Tools', href: '/tools/' },
+  { label: guide.breadcrumbLabel },
+];
+
+const pageJsonLd = [
+  breadcrumbJsonLd(breadcrumbs),
+  webPageJsonLd({
+    name: guide.metaTitle,
+    description: guide.metaDescription,
+    path,
+    dateModified: guide.dateModified,
+  }),
+  howToJsonLd({
+    name: guide.headline,
+    description: guide.intro[0],
+    steps: guide.steps,
+  }),
+  faqJsonLd(guide.faqs),
+];
+---
+
+<BaseLayout
+  title={guide.metaTitle}
+  description={guide.metaDescription}
+  path={path}
+  imageAlt={`Clipwell guide: ${guide.breadcrumbLabel}`}
+  jsonLd={pageJsonLd}
+>
+  <section class="border-b border-line">
+    <div class="container-page py-9 md:py-12">
+      <Breadcrumbs items={breadcrumbs} />
+
+      <div class="mt-7 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16">
+        <div>
+          <p class="eyebrow">{guide.eyebrow}</p>
+          <h1 id="page-heading" class="display-page mt-5">
+            {guide.headline}{' '}
+            <span class="text-accent">{guide.headlineAccent}</span>
+          </h1>
+          <div class="mt-6 max-w-2xl space-y-4">
+            {guide.intro.map((paragraph) => (
+              <p class="lede">{paragraph}</p>
+            ))}
+          </div>
+          <div class="mt-6 flex flex-wrap gap-2">
+            <a href={guide.primaryCta.href} class="btn btn-primary btn-lg">
+              {guide.primaryCta.label}
+              <Icon name="arrow" class="h-4 w-4" />
+            </a>
+            <a href={guide.secondaryCta.href} class="btn btn-secondary btn-lg">
+              {guide.secondaryCta.label}
+            </a>
+          </div>
+        </div>
+
+        <aside class="self-end lg:justify-self-end" aria-labelledby="glance-heading">
+          <div class="card p-5">
+            <h2 id="glance-heading" class="font-sans text-[0.7rem] font-[750] uppercase tracking-[0.12em] text-muted">
+              At a glance
+            </h2>
+            <ul class="mt-3 space-y-2.5">
+              {guide.glance.map((item) => (
+                <li class="flex items-start gap-2.5 text-sm text-soft">
+                  <Icon name="check" class="mt-0.5 h-4 w-4 flex-none text-sage" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            <div class="mt-4 border-t border-line pt-3">
+              <p class="text-[0.68rem] font-bold uppercase tracking-[0.08em] text-muted">Public links only</p>
+              <p class="mt-1 text-xs leading-relaxed text-soft">
+                Private posts, login walls, live broadcasts and DRM-protected media are intentionally unsupported.
+              </p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <div class="container-page pb-4 pt-16 md:pt-20">
+    <section class="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16" aria-labelledby="steps-heading">
+      <div>
+        <p class="eyebrow">Step by step</p>
+        <h2 id="steps-heading" class="display-section mt-3">The whole process</h2>
+        <p class="mt-4 max-w-md text-sm leading-relaxed text-soft">
+          Five steps from the app to a file on your device. Nothing to install and no account to create.
+        </p>
+        <div class="notice mt-6">
+          <strong class="text-ink">Before you start:</strong> make sure the video opens in a private
+          browser window without signing in. If it does not, it is not public and Clipwell cannot
+          retrieve it.
+        </div>
+      </div>
+
+      <ol class="grid">
+        {guide.steps.map((step, index) => (
+          <li class="grid grid-cols-[2.75rem_1fr] gap-4 border-t border-line py-6 last:border-b sm:grid-cols-[3.25rem_1fr]">
+            <span class="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface-raised font-display text-sm font-[750] tabular-nums text-accent-ink">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <div>
+              <h3 class="text-[1.12rem] font-[650] leading-tight">{step.title}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-soft">{step.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="section-rule mt-16 md:mt-20" aria-labelledby="guide-heading">
+      <div class="grid gap-10 lg:grid-cols-[0.5fr_1.5fr] lg:gap-16">
+        <div class="lg:sticky lg:top-28 lg:self-start">
+          <p class="eyebrow">The details</p>
+          <h2 id="guide-heading" class="display-section mt-3 text-[clamp(1.8rem,2.7vw,2.5rem)]!">
+            What to know before you save
+          </h2>
+        </div>
+
+        <article class="prose-editorial max-w-2xl">
+          {guide.sections.map((section) => (
+            <section>
+              <h3>{section.heading}</h3>
+              {section.body.map((paragraph) => (
+                <p>{paragraph}</p>
+              ))}
+            </section>
+          ))}
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <div class="container-page pt-16 md:pt-20">
+    <FaqSection
+      items={guide.faqs}
+      id="faq"
+      title={`${guide.eyebrow} FAQ`}
+      description="Answers about browsers, saving files, formats and public-link limits."
+    />
+  </div>
+
+  {guide.related.length > 0 && (
+    <div class="container-page mt-16 md:mt-20">
+      <RelatedTools slugs={guide.related} title="Tools mentioned in this guide" />
+    </div>
+  )}
+
+  <section class="mt-16 border-t border-line bg-accent-soft/55">
+    <div class="container-page flex flex-col gap-6 py-14 md:flex-row md:items-center md:justify-between">
+      <div>
+        <p class="eyebrow">Ready?</p>
+        <h2 class="display-section mt-3 max-w-xl">
+          Paste a public link and pick a real format.
+        </h2>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href={guide.primaryCta.href} class="btn btn-primary btn-lg">
+          {guide.primaryCta.label}
+          <Icon name="arrow" class="h-4 w-4" />
+        </a>
+        <a href="/tools/" class="btn btn-secondary btn-lg">All Clipwell tools</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

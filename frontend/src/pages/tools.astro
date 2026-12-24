@@ -1,0 +1,358 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import FaqSection from '../components/FaqSection.astro';
+import Icon from '../components/Icon.astro';
+import PlatformCard from '../components/PlatformCard.astro';
+import ToolCard from '../components/ToolCard.astro';
+import { PLATFORM_KEYS, PLATFORMS } from '../lib/platforms';
+import { TOOLS, relatedTools } from '../data/tools';
+import { GUIDES, GUIDE_SLUGS } from '../data/guides';
+import {
+  absoluteUrl,
+  breadcrumbJsonLd,
+  faqJsonLd,
+  webPageJsonLd,
+} from '../lib/seo';
+
+const path = '/tools/';
+const title = 'All Tools - Downloaders & Transcript Generators | Clipwell';
+const description =
+  'Browse all Clipwell tools: platform downloaders, YouTube and TikTok to MP3, Shorts and Reels downloaders, and transcript generators with SRT export.';
+const breadcrumbs = [{ label: 'Home', href: '/' }, { label: 'Tools' }];
+
+const platforms = PLATFORM_KEYS.map((key) => PLATFORMS[key]);
+const audioTools = relatedTools(['youtube-to-mp3', 'tiktok-to-mp3', 'instagram-audio-downloader']);
+const shortTools = relatedTools([
+  'youtube-shorts-downloader',
+  'instagram-reels-downloader',
+  'facebook-reels-downloader',
+]);
+const textTools = relatedTools([
+  'youtube-transcript-generator',
+  'video-to-text',
+  'tiktok-transcript-generator',
+  'instagram-transcript-generator',
+  'facebook-transcript-generator',
+  'twitch-transcript-generator',
+  'kick-transcript-generator',
+]);
+
+const guides = GUIDE_SLUGS.map((slug) => GUIDES[slug]);
+
+const listItems = [
+  ...platforms.map((platform) => ({
+    name: `${platform.name} video downloader`,
+    path: `/${platform.slug}/`,
+  })),
+  ...Object.values(TOOLS).map((tool) => ({ name: tool.name, path: `/${tool.slug}/` })),
+  { name: 'Transcribe public video and audio', path: '/transcribe/' },
+  ...guides.map((guide) => ({ name: guide.breadcrumbLabel, path: `/${guide.slug}/` })),
+];
+
+const faqs = [
+  {
+    question: 'Which Clipwell tool should I use for a YouTube link?',
+    answer:
+      'Use the YouTube video downloader for standard videos, Shorts or live replays. Open YouTube to MP3, or the Audio tab on the YouTube downloader, when you only need sound. For text, use the YouTube transcript generator, which loads timed captions when they exist or transcribes the audio with Whisper.',
+  },
+  {
+    question: 'Do Clipwell tools require an account or an extension?',
+    answer:
+      'No. None of the tools require an account, cookies or a browser extension. Every tool works in the browser with public links only, and files are saved through the normal browser download flow.',
+  },
+  {
+    question: 'Are the tool pages separate downloaders?',
+    answer:
+      'They share the same downloader and transcription backend. Each tool page pre-selects a platform or a text-only mode and adds a focused guide, FAQ and structured data for that job, so you do not have to hunt through a generic menu.',
+  },
+  {
+    question: 'Can I use Clipwell tools on a phone?',
+    answer:
+      'Yes. The tools run in a mobile browser and return files the browser can save, such as MP4 video, M4A or MP3 audio, and SRT, VTT or TXT transcripts. No app install is needed, though saving to a Photos library may depend on your phone’s browser.',
+  },
+  {
+    question: 'Is transcription free?',
+    answer:
+      'Yes. Platform captions and Whisper transcription are offered without payment or an account. Only one Whisper transcription runs at a time, so long videos or VODs can take a while; captions load immediately when a post exposes a timed track.',
+  },
+];
+
+const pageJsonLd = [
+  breadcrumbJsonLd(breadcrumbs),
+  webPageJsonLd({
+    type: 'CollectionPage',
+    name: title,
+    description,
+    path,
+    dateModified: '2026-12-24',
+  }),
+  {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Clipwell tools and downloaders',
+    description,
+    numberOfItems: listItems.length,
+    itemListElement: listItems.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.name,
+      url: absoluteUrl(item.path),
+    })),
+  },
+  faqJsonLd(faqs),
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  path={path}
+  imageAlt="Clipwell tools: downloaders, audio converters and transcript generators"
+  jsonLd={pageJsonLd}
+>
+  <section class="border-b border-line">
+    <div class="container-page py-9 md:py-12">
+      <Breadcrumbs items={breadcrumbs} />
+
+      <div class="mt-7 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16">
+        <div>
+          <p class="eyebrow">All tools</p>
+          <h1 id="page-heading" class="display-page mt-5">
+            Every Clipwell tool, <span class="text-accent">one index.</span>
+          </h1>
+          <div class="mt-6 max-w-2xl space-y-4">
+            <p class="lede">
+              Clipwell has seven platform downloaders and a set of focused tools for audio, Shorts,
+              Reels and transcripts. They share the same rules: a public link, the formats the
+              source really exposes, no account and no invented features.
+            </p>
+            <p class="lede">
+              Use this page to jump straight to the right tool, or paste any supported link into the
+              homepage downloader and let Clipwell detect the platform for you.
+            </p>
+          </div>
+          <div class="mt-6 flex flex-wrap gap-2">
+            <a href="/#downloader" class="btn btn-primary">
+              Paste a link on the homepage
+              <Icon name="arrow" class="h-4 w-4" />
+            </a>
+            <a href="/transcribe/" class="btn btn-secondary">General transcription</a>
+          </div>
+        </div>
+
+        <aside class="self-end lg:justify-self-end" aria-labelledby="rules-heading">
+          <div class="card p-5">
+            <h2 id="rules-heading" class="font-sans text-[0.7rem] font-[750] uppercase tracking-[0.12em] text-muted">
+              Every tool follows
+            </h2>
+            <ul class="mt-3 space-y-2.5">
+              {[
+                'Public links only — no private posts, login walls or DRM bypasses',
+                'Real formats from the source, never upscaled or invented options',
+                'Audio and captions only when the platform actually exposes them',
+                'Temporary files that expire automatically, with no account required',
+              ].map((item) => (
+                <li class="flex items-start gap-2.5 text-sm text-soft">
+                  <Icon name="check" class="mt-0.5 h-4 w-4 flex-none text-sage" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            <div class="mt-4 border-t border-line pt-3">
+              <p class="text-[0.68rem] font-bold uppercase tracking-[0.08em] text-muted">One engine</p>
+              <p class="mt-1 text-xs leading-relaxed text-soft">
+                Each page opens the same downloader or transcribe panel with the right platform
+                already selected.
+              </p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <div class="container-page pt-16 md:pt-20">
+    <section aria-labelledby="platforms-heading">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Platform downloaders</p>
+          <h2 id="platforms-heading" class="display-section mt-3">Seven platforms, seven direct routes</h2>
+        </div>
+        <p class="max-w-sm text-sm leading-relaxed text-muted">
+          Each downloader understands its platform’s link shapes and limits, with its own guide,
+          troubleshooting and FAQ.
+        </p>
+      </div>
+      <div class="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {platforms.map((platform) => (
+          <PlatformCard platform={platform.key} />
+        ))}
+      </div>
+    </section>
+
+    <section class="section-rule mt-16 md:mt-20" aria-labelledby="audio-heading">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Audio &amp; MP3</p>
+          <h2 id="audio-heading" class="display-section mt-3">Save the sound without the video</h2>
+        </div>
+        <p class="max-w-sm text-sm leading-relaxed text-muted">
+          Audio options appear when the source exposes a usable audio stream. Original audio keeps
+          the native track; MP3 is a real 192 kbps conversion when the server can prepare one.
+        </p>
+      </div>
+      <div class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {audioTools.map((tool) => (
+          <ToolCard tool={tool} />
+        ))}
+      </div>
+    </section>
+
+    <section class="section-rule mt-16 md:mt-20" aria-labelledby="shorts-heading">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Shorts &amp; Reels</p>
+          <h2 id="shorts-heading" class="display-section mt-3">Vertical video in the quality it was served</h2>
+        </div>
+        <p class="max-w-sm text-sm leading-relaxed text-muted">
+          Shorts and Reels are short, vertical and often published in a single rendition. These
+          pages handle their link shapes directly and list what the platform returns.
+        </p>
+      </div>
+      <div class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {shortTools.map((tool) => (
+          <ToolCard tool={tool} />
+        ))}
+      </div>
+    </section>
+
+    <section class="section-rule mt-16 md:mt-20" aria-labelledby="text-heading">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Transcripts &amp; text</p>
+          <h2 id="text-heading" class="display-section mt-3">Turn public media into timestamped text</h2>
+        </div>
+        <p class="max-w-sm text-sm leading-relaxed text-muted">
+          When a platform exposes timed captions they can be loaded with their original timings.
+          Otherwise Whisper transcribes the audio on the server — no paid API, no account.
+        </p>
+      </div>
+      <div class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {textTools.map((tool) => (
+          <ToolCard tool={tool} />
+        ))}
+      </div>
+      <div class="notice mt-6">
+        <strong class="text-ink">Need any platform?</strong> The{' '}
+        <a href="/transcribe/" class="font-[650] text-accent-ink underline underline-offset-2">
+          general transcribe tool
+        </a>{' '}
+        accepts public links from all seven platforms without choosing one first.
+      </div>
+    </section>
+
+    <section class="section-rule mt-16 md:mt-20" aria-labelledby="choose-heading">
+      <div class="grid gap-10 lg:grid-cols-[0.5fr_1.5fr] lg:gap-16">
+        <div class="lg:sticky lg:top-28 lg:self-start">
+          <p class="eyebrow">How to choose</p>
+          <h2 id="choose-heading" class="display-section mt-3 text-[clamp(1.8rem,2.7vw,2.5rem)]!">
+            Pick the job, not the jargon
+          </h2>
+        </div>
+        <article class="prose-editorial max-w-2xl">
+          <p class="text-[1.05rem]! text-soft">
+            Every Clipwell page runs on the same backend; the difference is which platform and mode
+            it opens with. That makes the choice simple once you know what you want to keep.
+          </p>
+          <section>
+            <h3>Video file, audio file or text?</h3>
+            <p>
+              If you want the video, open the platform downloader or the matching Shorts or Reels
+              page. If you only want sound, use an audio tool such as YouTube to MP3, TikTok to MP3
+              or the Instagram audio page, or switch to the Audio tab on any platform downloader. If
+              you want words, open a transcript page or the general transcribe tool.
+            </p>
+            <p>
+              The options you see are always built from the media the platform returns. A single
+              rendition is a normal result, and a missing audio option means the source did not
+              expose a separate audio stream.
+            </p>
+          </section>
+          <section>
+            <h3>What every tool refuses</h3>
+            <p>
+              Private posts, friends-only content, age-gated videos, live broadcasts, DRM-protected
+              media and anything behind a login are outside the scope of all Clipwell tools. None of
+              them accept cookies or credentials, and none remove watermarks or attribution.
+            </p>
+          </section>
+          <section>
+            <h3>One link at a time</h3>
+            <p>
+              Clipwell does not download playlists, channels, profiles or whole Shorts shelves. Open
+              the individual public video, copy its link and paste it into the relevant tool.
+            </p>
+          </section>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <div class="container-page pt-16 md:pt-20">
+    <section class="section-rule" aria-labelledby="guides-heading">
+      <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Step-by-step guides</p>
+          <h2 id="guides-heading" class="display-section mt-3 !text-[clamp(1.9rem,3vw,2.7rem)]">
+            Walkthroughs for phones and browsers
+          </h2>
+        </div>
+        <p class="max-w-sm text-sm leading-relaxed text-muted">
+          Practical guides that show exactly where the saved file lands and what to do next.
+        </p>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        {guides.map((guide) => (
+          <a
+            href={`/${guide.slug}/`}
+            class="group flex flex-col rounded-md border border-line bg-surface p-5 no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-surface-raised hover:shadow-card"
+          >
+            <p class="text-[0.62rem] font-[650] uppercase tracking-[0.1em] text-accent-ink">
+              {guide.eyebrow}
+            </p>
+            <h3 class="mt-2.5 text-[1.05rem] font-[650] leading-tight">{guide.breadcrumbLabel}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-soft">{guide.metaDescription}</p>
+          </a>
+        ))}
+      </div>
+    </section>
+  </div>
+
+  <div class="container-page pt-16 md:pt-20">
+    <FaqSection
+      items={faqs}
+      id="faq"
+      title="Clipwell tools FAQ"
+      description="Answers about which tool to use, accounts, mobile browsers and transcription."
+    />
+  </div>
+
+  <section class="mt-16 border-t border-line bg-accent-soft/55">
+    <div class="container-page flex flex-col gap-6 py-14 md:flex-row md:items-center md:justify-between">
+      <div>
+        <p class="eyebrow">Ready when you are</p>
+        <h2 class="display-section mt-3 max-w-xl">
+          Paste a public link and let Clipwell pick the route.
+        </h2>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/#downloader" class="btn btn-primary btn-lg">
+          Open the downloader
+          <Icon name="arrow" class="h-4 w-4" />
+        </a>
+        <a href="/transcribe/" class="btn btn-secondary btn-lg">Transcribe a video</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

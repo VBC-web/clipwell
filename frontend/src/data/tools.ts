@@ -23,6 +23,7 @@ export interface ToolFeature {
 
 export interface ToolContent {
   slug: string;
+  name: string;
   platform?: PlatformKey;
   mode: 'download' | 'transcribe';
   metaTitle: string;
@@ -48,6 +49,7 @@ export interface ToolContent {
 export const TOOLS: Record<string, ToolContent> = {
   'youtube-to-mp3': {
     slug: 'youtube-to-mp3',
+    name: 'YouTube to MP3',
     platform: 'youtube',
     mode: 'download',
     metaTitle: 'YouTube to MP3 - Audio Downloader | Clipwell',
@@ -161,6 +163,7 @@ export const TOOLS: Record<string, ToolContent> = {
 
   'tiktok-to-mp3': {
     slug: 'tiktok-to-mp3',
+    name: 'TikTok to MP3',
     platform: 'tiktok',
     mode: 'download',
     metaTitle: 'TikTok to MP3 - Sound & Audio Downloader | Clipwell',
@@ -268,12 +271,13 @@ export const TOOLS: Record<string, ToolContent> = {
           'Only if you have the right to use it. Many TikTok sounds contain licensed music or another creator is audio. Saving the file does not grant a licence, so check the rights and TikTok terms first.',
       },
     ],
-    related: ['youtube-to-mp3', 'instagram-reels-downloader', 'youtube-shorts-downloader'],
+    related: ['youtube-to-mp3', 'tiktok-transcript-generator', 'instagram-audio-downloader'],
     cardNote: 'Save the sound from a public TikTok video as original audio or MP3.',
   },
 
   'youtube-shorts-downloader': {
     slug: 'youtube-shorts-downloader',
+    name: 'YouTube Shorts Downloader',
     platform: 'youtube',
     mode: 'download',
     metaTitle: 'YouTube Shorts Downloader | Clipwell',
@@ -387,6 +391,7 @@ export const TOOLS: Record<string, ToolContent> = {
 
   'instagram-reels-downloader': {
     slug: 'instagram-reels-downloader',
+    name: 'Instagram Reels Downloader',
     platform: 'instagram',
     mode: 'download',
     metaTitle: 'Instagram Reels Downloader | Clipwell',
@@ -494,12 +499,13 @@ export const TOOLS: Record<string, ToolContent> = {
           'No. Clipwell downloads the public video as Instagram serves it. It does not strip attribution or offer watermark removal.',
       },
     ],
-    related: ['tiktok-to-mp3', 'youtube-shorts-downloader', 'video-to-text'],
+    related: ['instagram-audio-downloader', 'instagram-transcript-generator', 'tiktok-to-mp3'],
     cardNote: 'Download public Instagram Reels without logging in.',
   },
 
   'youtube-transcript-generator': {
     slug: 'youtube-transcript-generator',
+    name: 'YouTube Transcript Generator',
     platform: 'youtube',
     mode: 'transcribe',
     metaTitle: 'YouTube Transcript Generator | Clipwell',
@@ -510,7 +516,7 @@ export const TOOLS: Record<string, ToolContent> = {
     headline: 'Turn a public YouTube video into',
     headlineAccent: 'a timestamped transcript.',
     intro: [
-      'Paste a public YouTube link and Clipwell returns the words with timestamps. If the creator published timed captions, they load straight away; if not, the audio is transcribed with Whisper on the server.',
+      'Paste a public YouTube link and Clipwell returns the words with timestamps. If the creator published timed captions, load them in one click; if not, transcribe the audio with Whisper on the server.',
       'This page is built for text only. No video file is prepared, so you can work through a long video or finished replay without waiting for a full download.',
     ],
     glance: [
@@ -612,12 +618,13 @@ export const TOOLS: Record<string, ToolContent> = {
           'No. Transcripts are held in temporary memory and expire automatically. Clipwell does not keep a transcript library or retain the audio after the job finishes.',
       },
     ],
-    related: ['video-to-text', 'youtube-to-mp3', 'youtube-shorts-downloader'],
+    related: ['video-to-text', 'youtube-to-mp3', 'tiktok-transcript-generator'],
     cardNote: 'Generate a timestamped transcript from a public YouTube video.',
   },
 
   'video-to-text': {
     slug: 'video-to-text',
+    name: 'Video to Text',
     mode: 'transcribe',
     metaTitle: 'Video to Text - Free Video Transcription | Clipwell',
     metaDescription:
@@ -729,12 +736,841 @@ export const TOOLS: Record<string, ToolContent> = {
           'Published creator captions are usually the most accurate. Whisper is strong on clear speech but can get names, numbers, accents and overlapping speakers wrong. Review anything you plan to quote or publish.',
       },
     ],
-    related: ['youtube-transcript-generator', 'youtube-to-mp3', 'instagram-reels-downloader'],
+    related: ['youtube-transcript-generator', 'instagram-transcript-generator', 'tiktok-transcript-generator'],
     cardNote: 'Convert a public video link into a timestamped text transcript.',
+  },
+
+  'instagram-audio-downloader': {
+    slug: 'instagram-audio-downloader',
+    name: 'Instagram Audio Downloader',
+    platform: 'instagram',
+    mode: 'download',
+    metaTitle: 'Instagram Audio Downloader - Reel Sound | Clipwell',
+    metaDescription:
+      'Save audio from a public Instagram Reel or video when Instagram exposes an audio stream. Original audio or MP3 when available. No login required.',
+    eyebrow: 'Instagram audio downloader',
+    label: 'Instagram audio downloader',
+    headline: 'Pull the sound out of a public',
+    headlineAccent: 'Instagram Reel.',
+    intro: [
+      'Clipwell reads a public Instagram Reel, feed video or IGTV post and lists the streams Instagram actually exposes. When the post has a usable audio-only stream, the Audio tab offers it on its own — the original track, or an MP3 conversion when the server can prepare one — without keeping the video file.',
+      'Paste the post link, open Audio once the formats load and pick what is listed. If Instagram only serves a combined video-and-audio stream for that post, no audio-only option appears, and Clipwell says so instead of handing you a renamed video.',
+    ],
+    glance: [
+      'Public Instagram Reels, feed videos and IGTV',
+      'Audio-only option when Instagram exposes an audio stream',
+      'Original audio in its native format, plus MP3 when server conversion is available',
+      'No login, cookies or browser extension',
+      'Post description can still be copied for context',
+    ],
+    steps: [
+      {
+        title: 'Copy the post link',
+        body: 'Open the public Reel or video, tap the three-dot menu and choose Copy link. Reel links use instagram.com/reel/, feed videos may use /p/ or /tv/, and app share links (instagram.com/share/...) are followed automatically. Profiles and stories are not single public videos.',
+      },
+      {
+        title: 'Paste it into the field above',
+        body: 'Clipwell checks that the address is an Instagram media link before contacting the backend. If the link belongs to another platform, you get a button to the matching downloader with the link carried across.',
+      },
+      {
+        title: 'Open the Audio tab and save',
+        body: 'After extraction, switch to Audio. Choose Original audio to keep the source track untouched, or MP3 audio when a converted file is offered. If the post exposes only combined video, the Audio tab has nothing to offer — you can save the video with its sound or transcribe it instead.',
+      },
+    ],
+    features: [
+      {
+        title: 'Audio only when it exists',
+        body: 'The Audio tab is filled from the streams Instagram returns. Clipwell does not split or invent an audio export when the source has no separate audio stream.',
+      },
+      {
+        title: 'Original track, not a re-encode',
+        body: 'When an audio-only stream is exposed, Original audio downloads it in its native format with no extra conversion step.',
+      },
+      {
+        title: 'MP3 when the server can convert',
+        body: 'If FFmpeg is available on the server and the native audio is not already MP3, a 192 kbps MP3 option is added and labelled as converted.',
+      },
+      {
+        title: 'No sign-in required',
+        body: 'Clipwell never asks for an Instagram account, cookies or a session. Private accounts, close friends posts and stories stay out of reach by design.',
+      },
+    ],
+    article: {
+      title: 'Downloading Instagram audio: what the Audio tab can and cannot give you',
+      intro:
+        'Not every Reel separates its sound from the picture, so it helps to know what happens when you ask for audio only.',
+      sections: [
+        {
+          heading: 'Where an Instagram audio option comes from',
+          body: [
+            'Instagram decides which renditions to publish for each post. Some posts expose an audio-only stream; many serve a single combined video that already contains the sound. Clipwell builds the Audio tab from what is actually returned, so the option appears only when an audio-only stream is present.',
+            'If the Audio tab is empty for a Reel, that is not an error. It means Instagram did not publish an audio-only rendition for that post. You can still save the video with its sound, or use the Instagram transcript tool to turn the audio into text.',
+          ],
+        },
+        {
+          heading: 'Original audio and MP3',
+          body: [
+            'Original audio keeps the native stream untouched, which is the best choice for fidelity and for editing in a tool that accepts formats like M4A or Opus. MP3 audio is a real conversion performed with FFmpeg at 192 kbps and offered as a separate option when server-side conversion is available.',
+            'Both options are labelled clearly, so a converted file is never presented as the exact platform source.',
+          ],
+        },
+        {
+          heading: 'Music rights still apply',
+          body: [
+            'Reels frequently use licensed music or another creator’s audio. Saving an audio file does not give you the rights to reuse it in your own video or upload it elsewhere. Check the licence and Instagram’s terms first, and only download audio you own or have permission to use.',
+          ],
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How do I download audio from an Instagram Reel?',
+        answer:
+          'Copy the public Reel link, paste it above and press Download. Once the post is extracted, open the Audio tab. If Instagram exposed an audio-only stream, choose Original audio or MP3 audio (when offered) and start the download. If the tab is empty, that post did not expose a separate audio stream.',
+      },
+      {
+        question: 'Why is there no Audio option for my Reel?',
+        answer:
+          'Many Instagram posts are published as a single combined video with the sound already inside it. Clipwell lists only audio-only options that the platform actually exposes, so no audio option appears when there is no separate audio stream to save.',
+      },
+      {
+        question: 'Is original audio better than MP3?',
+        answer:
+          'Original audio is the untouched stream and avoids re-encoding. MP3 is a 192 kbps conversion for players and editors that expect MP3. Pick original when your tools support the native format; pick MP3 when compatibility matters more.',
+      },
+      {
+        question: 'Can I download audio from a private Instagram account?',
+        answer:
+          'No. Private accounts, close friends posts, stories and login-only videos are not supported. Clipwell does not accept Instagram credentials or cookies.',
+      },
+      {
+        question: 'Can I reuse the audio from an Instagram Reel?',
+        answer:
+          'Only if you have the right to do so. Many Reels contain licensed music or someone else’s voice. Downloading the file does not grant a licence, so check the rights and Instagram’s terms before reusing it.',
+      },
+    ],
+    related: ['instagram-reels-downloader', 'instagram-transcript-generator', 'tiktok-to-mp3'],
+    cardNote: 'Save audio from a public Instagram Reel when Instagram exposes an audio-only stream.',
+  },
+
+  'facebook-reels-downloader': {
+    slug: 'facebook-reels-downloader',
+    name: 'Facebook Reels Downloader',
+    platform: 'facebook',
+    mode: 'download',
+    metaTitle: 'Facebook Reels Downloader - Save Public Reels | Clipwell',
+    metaDescription:
+      'Download public Facebook Reels in the quality Facebook exposes. Paste a Reel or share link, pick a format and save. No login, public links only.',
+    eyebrow: 'Facebook Reels downloader',
+    label: 'Facebook Reels downloader',
+    headline: 'Save a public Facebook Reel',
+    headlineAccent: 'in the quality it exposes.',
+    intro: [
+      'Paste a public Facebook Reel link and Clipwell reads the formats Facebook returns for that Reel. You get an MP4 in the available resolutions, with a size estimate beside each option and no account or extension to install.',
+      'Reel links come in several shapes: /reel/ paths, page-nested reels, Watch links and fb.watch shortcuts. Clipwell recognises those public shapes, follows share links where Facebook allows it, and rejects profile pages or private posts early.',
+    ],
+    glance: [
+      'Public Facebook Reels, page reels and Watch videos',
+      'MP4 downloads in the resolutions Facebook provides',
+      'fb.watch and share links resolved when reachable',
+      'Post text and captions when Facebook exposes them',
+      'No login, cookies or watermark removal',
+    ],
+    steps: [
+      {
+        title: 'Copy the Reel link',
+        body: 'Open the public Reel, open the menu and choose Copy link. Links often contain /reel/ followed by an identifier; page reels may sit under facebook.com/<page>/reel/. App share links and fb.watch shortcuts are also accepted when they resolve to public content.',
+      },
+      {
+        title: 'Paste it above',
+        body: 'Clipwell confirms the address is a public Facebook media link before contacting the backend. A link from another platform gets a direct suggestion for the matching downloader.',
+      },
+      {
+        title: 'Pick a real format and save',
+        body: 'The results panel lists only the streams Facebook returned for that Reel. Choose the available resolution and start the download. If Facebook served a single rendition, that is the only option you will see.',
+      },
+    ],
+    features: [
+      {
+        title: 'Reels and Watch in one tool',
+        body: 'Whether the link is a vertical Reel, a page Reel or a horizontal Watch video, the same public-link workflow applies.',
+      },
+      {
+        title: 'No invented resolutions',
+        body: 'The quality list is built from the actual renditions Facebook returns. Clipwell does not upscale a smaller source or label a re-encode as 1080p.',
+      },
+      {
+        title: 'Post context stays visible',
+        body: 'The creator, description and any caption tracks Facebook exposes are shown beside the download so the file keeps its context.',
+      },
+      {
+        title: 'Honest public limits',
+        body: 'Private group posts, friends-only Reels and anything behind a login wall are not accessible. Clipwell explains what it cannot reach instead of failing silently.',
+      },
+    ],
+    article: {
+      title: 'Facebook Reels links, quality and what Clipwell saves',
+      intro:
+        'Facebook Reels reach Clipwell through several URL shapes. The workflow is the same once the link resolves to one public video.',
+      sections: [
+        {
+          heading: 'Which Facebook Reel links work',
+          body: [
+            'Direct /reel/ and page-nested Reel links are the most reliable inputs. Watch links and fb.watch shortcuts also work when they point at a public video. App share links are followed to the destination post, though an expired share link or a post visible only to signed-in users cannot be resolved.',
+            'A profile page, a page timeline or a group feed does not identify one Reel. Open the Reel itself before copying the link.',
+          ],
+        },
+        {
+          heading: 'Why a Reel may have only one file option',
+          body: [
+            'Facebook often serves one rendition for a Reel and several for older videos. Clipwell lists what it gets rather than padding the menu. A single MP4 option at 720p or 1080p is a normal, honest result.',
+            'Each option shows the format and an estimated size when Facebook provides one. The saved file is the public file as served.',
+          ],
+        },
+        {
+          heading: 'Reels, rights and watermarks',
+          body: [
+            'Clipwell does not remove platform or creator watermarks, and it does not download private or friends-only posts. Reels often reuse another creator’s music or footage, so save only Reels you own or have permission to use.',
+            'Public visibility does not grant reuse rights. Check Facebook’s terms and any music licence before republishing the file.',
+          ],
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How do I download a Facebook Reel?',
+        answer:
+          'Open the public Reel, choose Copy link from the menu, paste the link above and press Download. Once Clipwell lists the formats Facebook exposes, pick the available resolution and save the MP4. No Facebook account is needed.',
+      },
+      {
+        question: 'Do fb.watch and share links work?',
+        answer:
+          'Yes, when they resolve to a public video. Clipwell accepts common share links and fb.watch shortcuts. If a share link has expired or leads to a login wall, open the Reel itself and copy the direct link instead.',
+      },
+      {
+        question: 'Can I download Facebook Reels from a private group?',
+        answer:
+          'No. Group posts, friends-only Reels and content that requires a session are not supported. Clipwell does not accept Facebook cookies or credentials and does not attempt to bypass access controls.',
+      },
+      {
+        question: 'Why is only one quality offered for my Reel?',
+        answer:
+          'Facebook decides which renditions to publish for each Reel. Many Reels are served in a single resolution. Clipwell lists the actual renditions and does not invent higher-quality options.',
+      },
+      {
+        question: 'Does Clipwell remove the Facebook Reels watermark?',
+        answer:
+          'No. Clipwell saves the public file as Facebook serves it. It does not strip attribution or offer watermark removal.',
+      },
+    ],
+    related: ['facebook-transcript-generator', 'instagram-reels-downloader', 'video-to-text'],
+    cardNote: 'Download public Facebook Reels in the quality Facebook exposes.',
+  },
+
+  'tiktok-transcript-generator': {
+    slug: 'tiktok-transcript-generator',
+    name: 'TikTok Transcript Generator',
+    platform: 'tiktok',
+    mode: 'transcribe',
+    metaTitle: 'TikTok Transcript Generator - Video to Text | Clipwell',
+    metaDescription:
+      'Turn a public TikTok video into a timestamped transcript. Whisper transcribes the sound on the server. Copy text or export SRT, VTT or TXT. No login.',
+    eyebrow: 'TikTok transcript generator',
+    label: 'TikTok transcript generator',
+    headline: 'Turn a public TikTok into',
+    headlineAccent: 'a timestamped transcript.',
+    intro: [
+      'Paste a public TikTok link and Clipwell extracts only the audio, sends it through Whisper on its own server, and returns the spoken words with timestamps. No video file is prepared on this page and no paid transcription service is involved.',
+      'TikTok’s fast resolver does not pass timed caption tracks, so the transcript comes from the sound itself rather than a creator-uploaded CC file. The post description is separate and can still be copied from the results panel.',
+    ],
+    glance: [
+      'Public TikTok videos and short share links',
+      'Whisper speech recognition for timestamped segments',
+      'SRT, VTT and TXT export when the job finishes',
+      'No account, cookies or paid transcription API',
+      'Text only — no video file prepared on this page',
+    ],
+    steps: [
+      {
+        title: 'Copy the TikTok post link',
+        body: 'Open the public video and choose Share > Copy link. Full creator/video addresses and common /t/ or vm.tiktok.com share links are accepted. Photo posts, profile links and private posts are not single videos.',
+      },
+      {
+        title: 'Paste it above and press Transcribe',
+        body: 'Clipwell validates the TikTok link and extracts metadata only. Press Transcribe to start Whisper on the audio stream.',
+      },
+      {
+        title: 'Review, copy or export',
+        body: 'Read the timestamped segments, copy plain text for notes or captions, or download SRT, VTT or TXT for an editor or subtitle workflow.',
+      },
+    ],
+    features: [
+      {
+        title: 'Text without the video',
+        body: 'Only the audio needed for transcription is fetched. The finished video is not offered or stored on this page.',
+      },
+      {
+        title: 'Whisper on the server',
+        body: 'Speech recognition runs on Clipwell’s own server with no third-party transcription API and no account to create.',
+      },
+      {
+        title: 'Timestamps on every line',
+        body: 'Each segment keeps its start and end time so you can match any line back to the exact moment in the clip.',
+      },
+      {
+        title: 'Useful exports',
+        body: 'Copy plain text or save SRT, VTT or TXT in one click once the transcript is ready.',
+      },
+    ],
+    article: {
+      title: 'TikTok transcripts: speech recognition and the limits of short clips',
+      intro:
+        'TikTok has no reliable caption file for every post, so Clipwell builds the transcript from the audio with Whisper.',
+      sections: [
+        {
+          heading: 'Why there is no TikTok caption track to load',
+          body: [
+            'TikTok videos often carry on-screen text or auto-generated captions inside the app, but Clipwell’s TikTok resolver does not receive a timed caption file it can fetch. Instead, the transcript generator sends the audio through Whisper to produce timestamped text.',
+            'That means the transcript reflects what is actually said or sung in the clip, not text typed by the creator. The post description is a separate piece of text and should not be mistaken for a transcript.',
+          ],
+        },
+        {
+          heading: 'Short clips, music and accuracy',
+          body: [
+            'Whisper handles clear speech well, especially in short clips with one voice. Music, lyrics, heavy effects, accents and several speakers talking over each other increase the chance of errors. Trending sounds are often lyrics rather than speech, so the transcript may repeat lines or mishear words.',
+            'Treat a generated transcript as a careful draft. If you need a quote or accessibility text, listen once and correct names, numbers and slang before publishing.',
+          ],
+        },
+        {
+          heading: 'What is kept and for how long',
+          body: [
+            'Transcripts are temporary and expire automatically. Clipwell does not build a transcript library, and the audio fetched for Whisper is not kept after the job finishes.',
+            'No TikTok login or cookies are used. The link has to open publicly in a browser without signing in.',
+          ],
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How do I get a transcript from a TikTok video?',
+        answer:
+          'Copy the public TikTok link, paste it above and press Transcribe. Clipwell fetches only the audio and runs Whisper on the server, then shows the spoken words with timestamps ready to copy or export.',
+      },
+      {
+        question: 'Does it use TikTok’s own captions or CC?',
+        answer:
+          'No. Clipwell’s TikTok resolver does not receive timed caption tracks, so the transcript is generated from the audio with Whisper rather than loaded from a creator caption file.',
+      },
+      {
+        question: 'Can I export the transcript as SRT or VTT?',
+        answer:
+          'Yes. Once the transcript is ready, copy the plain text or download it as SRT, VTT or TXT. SRT and VTT include timestamps for editors and subtitle tools.',
+      },
+      {
+        question: 'Why does the transcript include wrong lyrics or words?',
+        answer:
+          'Whisper recognises speech from audio and can mishear music, lyrics, accents, slang and overlapping voices. Trending sounds are often lyrics, so the text follows what the sound resembles rather than what a creator wrote.',
+      },
+      {
+        question: 'Can I transcribe a private TikTok?',
+        answer:
+          'No. Private, friends-only and login-gated videos are not supported, and Clipwell does not accept TikTok cookies or credentials.',
+      },
+      {
+        question: 'Is the TikTok transcript generator free?',
+        answer:
+          'Yes. No account or payment is required. Longer videos take longer to transcribe, and only one transcription runs at a time to keep the service responsive.',
+      },
+    ],
+    related: ['video-to-text', 'tiktok-to-mp3', 'instagram-transcript-generator'],
+    cardNote: 'Transcribe a public TikTok video with Whisper and export SRT, VTT or TXT.',
+  },
+
+  'instagram-transcript-generator': {
+    slug: 'instagram-transcript-generator',
+    name: 'Instagram Transcript Generator',
+    platform: 'instagram',
+    mode: 'transcribe',
+    metaTitle: 'Instagram Reel Transcript Generator | Clipwell',
+    metaDescription:
+      'Get a timestamped transcript from a public Instagram Reel, feed video or IGTV post. Load captions when exposed or use Whisper. Export SRT, VTT or TXT.',
+    eyebrow: 'Instagram transcript generator',
+    label: 'Instagram transcript generator',
+    headline: 'Turn a public Reel into',
+    headlineAccent: 'searchable, timestamped text.',
+    intro: [
+      'Paste a public Instagram Reel, feed video or IGTV link and Clipwell reads the post, then helps you get the words with timestamps. If the post exposes timed caption tracks, you can load them in one click; otherwise Whisper transcribes the audio on the server.',
+      'It is a text-first page: no video file is prepared and no Instagram login is involved. The post description is shown separately from the transcript, so the creator’s written caption and the spoken words are not mixed together.',
+    ],
+    glance: [
+      'Public Instagram Reels, feed videos and IGTV',
+      'Timed platform captions loaded when the post exposes them',
+      'Whisper fallback that works even without caption tracks',
+      'Timestamped segments with SRT, VTT and TXT export',
+      'No login, cookies or watermark removal',
+    ],
+    steps: [
+      {
+        title: 'Copy the public post link',
+        body: 'Open the Reel or video, tap the three-dot menu and choose Copy link. Reel links use /reel/; feed videos may use /p/ or /tv/. App share links (instagram.com/share/...) are followed automatically. Profile and story links are not supported.',
+      },
+      {
+        title: 'Paste it above and press Transcribe',
+        body: 'Clipwell validates the link and reads the public post. If timed captions are listed, use Load timed captions. For any post, Transcribe with AI runs Whisper on the extracted audio.',
+      },
+      {
+        title: 'Copy or export the text',
+        body: 'Read the timestamped segments, copy plain text for notes or summaries, or download SRT, VTT or TXT for an editor or subtitle workflow.',
+      },
+    ],
+    features: [
+      {
+        title: 'Captions when the post has them',
+        body: 'If Instagram lists timed caption tracks for the post, they appear in the transcript panel and can be loaded directly with their original timings.',
+      },
+      {
+        title: 'Whisper for everything else',
+        body: 'No caption track? Whisper transcribes the audio on the server without a paid API or an account.',
+      },
+      {
+        title: 'Description kept separate',
+        body: 'The creator’s written post caption is not a transcript. Clipwell keeps the post text distinct from timed spoken text.',
+      },
+      {
+        title: 'Ready-to-use exports',
+        body: 'Copy the text or save SRT, VTT or TXT once the transcript is ready.',
+      },
+    ],
+    article: {
+      title: 'Instagram Reel transcripts: captions vs. Whisper vs. the post caption',
+      intro:
+        'Three different things are often called a caption on Instagram. Knowing which one you need makes the result much more useful.',
+      sections: [
+        {
+          heading: 'The post caption, timed captions and a transcript',
+          body: [
+            'The post caption is the description the creator writes under the Reel. Timed captions are subtitle tracks attached to the video. A transcript is the full spoken text with timestamps, whether it came from those subtitles or from speech recognition.',
+            'Clipwell shows the description separately and keeps the transcript panel for timed text. If a Reel has no timed caption track, the post caption still cannot stand in for a transcript.',
+          ],
+        },
+        {
+          heading: 'When Instagram exposes captions',
+          body: [
+            'Some posts include timed caption tracks, often auto-generated. When Instagram lists them for a public post, Clipwell shows them in the transcript panel so you can load them with their original timing.',
+            'When no track is listed, Transcribe with AI extracts the audio and runs Whisper on the server. Music-heavy Reels with little speech may produce short or empty transcripts, and the panel tells you when no speech was detected.',
+          ],
+        },
+        {
+          heading: 'Accuracy and privacy',
+          body: [
+            'Whisper is strong on clear speech but can mishear names, numbers, accents and overlapping voices. Lyrics and background music make errors more likely. Review anything you plan to quote or publish.',
+            'Transcripts are temporary and expire automatically. Clipwell does not keep a transcript library or retain the audio after the job finishes, and no Instagram sign-in is involved.',
+          ],
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How do I transcribe an Instagram Reel?',
+        answer:
+          'Open the public Reel, copy its link, paste it above and press Transcribe. Clipwell reads the post, then lets you load timed captions if the post exposes them or run Whisper on the audio. The result appears with timestamps ready to copy or export.',
+      },
+      {
+        question: 'Can I get an Instagram transcript without logging in?',
+        answer:
+          'Yes. Clipwell does not ask for an Instagram account or cookies. The post itself must be public. Private accounts, close friends posts, stories and login-only videos are not supported.',
+      },
+      {
+        question: 'What is the difference between the post caption and a transcript?',
+        answer:
+          'The post caption is the creator’s written description. A transcript is the timed spoken text of the video. Clipwell keeps them separate so you can copy the description for context or export the transcript as SRT, VTT or TXT.',
+      },
+      {
+        question: 'Why is my Reel transcript empty or inaccurate?',
+        answer:
+          'Reels with music, lyrics, little speech or overlapping voices are harder for speech recognition. If the post had no caption track and Whisper found no recognisable speech, the panel says so instead of inventing text.',
+      },
+      {
+        question: 'Can I save an Instagram transcript as SRT or VTT?',
+        answer:
+          'Yes. Transcripts can be exported as SRT, VTT or plain TXT. SRT and VTT include timestamps, while TXT gives you clean text for notes and summaries.',
+      },
+    ],
+    related: ['video-to-text', 'instagram-audio-downloader', 'instagram-reels-downloader'],
+    cardNote: 'Transcribe a public Instagram Reel using captions when exposed or Whisper.',
+  },
+
+  'facebook-transcript-generator': {
+    slug: 'facebook-transcript-generator',
+    name: 'Facebook Transcript Generator',
+    platform: 'facebook',
+    mode: 'transcribe',
+    metaTitle: 'Facebook Video Transcript Generator | Clipwell',
+    metaDescription:
+      'Get a timestamped transcript from a public Facebook video or Reel. Load captions when exposed or transcribe with Whisper. Export SRT, VTT or TXT.',
+    eyebrow: 'Facebook transcript generator',
+    label: 'Facebook transcript generator',
+    headline: 'Turn a public Facebook video',
+    headlineAccent: 'into timestamped text.',
+    intro: [
+      'Paste a public Facebook video, Reel or Watch link and Clipwell reads the post, then helps you get a transcript. If Facebook exposes timed caption tracks for the video, load them in one click; if not, Whisper transcribes the audio on the server.',
+      'No video file is prepared on this page and no Facebook login is needed. Public posts only: private group videos, friends-only Reels and anything behind a login wall are outside the tool’s scope.',
+    ],
+    glance: [
+      'Public Facebook videos, Reels and Watch posts',
+      'Timed captions loaded when Facebook exposes them',
+      'Whisper transcription when no caption track exists',
+      'Timestamped segments with SRT, VTT and TXT export',
+      'Text only — no video file prepared',
+    ],
+    steps: [
+      {
+        title: 'Copy the public video link',
+        body: 'Open the post, open its menu and choose Copy link. Direct video, Reel and Watch links work, and common share links are followed when they resolve to public content. A page or group feed is not a single video link.',
+      },
+      {
+        title: 'Paste it above and press Transcribe',
+        body: 'Clipwell validates the Facebook link and reads the public post. If timed captions are listed, load them directly. Otherwise, or for a fresh transcript, run Transcribe with AI to send the audio through Whisper.',
+      },
+      {
+        title: 'Copy or export the result',
+        body: 'Read the timestamped segments, copy plain text for notes, or download SRT, VTT or TXT for editing and subtitles.',
+      },
+    ],
+    features: [
+      {
+        title: 'Captions when Facebook has them',
+        body: 'Creators sometimes upload subtitles and Facebook generates captions for some videos. When a timed track is listed, it can be loaded with its published timings.',
+      },
+      {
+        title: 'Whisper fallback',
+        body: 'If no caption track is available, Whisper transcribes the audio on the server. No paid transcription API is involved.',
+      },
+      {
+        title: 'Reels and long videos',
+        body: 'The same flow handles short Reels and longer public videos or replays. Longer audio simply takes longer to transcribe.',
+      },
+      {
+        title: 'Text-first workflow',
+        body: 'Only the audio needed for transcription is fetched. The finished video is never offered on this page.',
+      },
+    ],
+    article: {
+      title: 'Facebook video transcripts: creator captions, auto captions and Whisper',
+      intro:
+        'Facebook caption availability varies from post to post. Clipwell checks what the public video exposes and fills the gap with speech recognition.',
+      sections: [
+        {
+          heading: 'Where Facebook captions come from',
+          body: [
+            'Some creators upload subtitle tracks with their videos, and Facebook generates captions for other videos. When a timed track is listed for the public post, Clipwell shows it in the transcript panel so you can load it with its original timings.',
+            'Many posts expose no timed track at all. For those, Transcribe with AI fetches only the audio and runs Whisper on the server to build timestamped segments.',
+          ],
+        },
+        {
+          heading: 'What affects transcript accuracy',
+          body: [
+            'Whisper works best on clear speech in a single language. Background noise, music, accents, technical terms and several people speaking at once can lead to mistakes, especially in group videos and live replays. Reels with licensed music may produce lyrics or no speech at all.',
+            'Review names, numbers and quotes before using a generated transcript in published work.',
+          ],
+        },
+        {
+          heading: 'Public access and privacy',
+          body: [
+            'Clipwell only reads public Facebook posts. Private group content, friends-only videos and posts that require a login are not supported, and no Facebook cookies or credentials are accepted.',
+            'Transcripts are held temporarily and expire automatically. The audio fetched for Whisper is not kept after the job finishes and no transcript library is built.',
+          ],
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How do I get a transcript from a Facebook video?',
+        answer:
+          'Copy the link to a public Facebook video, Reel or Watch post, paste it above and press Transcribe. Clipwell loads a timed caption track when the post exposes one, or runs Whisper on the audio otherwise, then shows the timestamped text to copy or export.',
+      },
+      {
+        question: 'Does it work with Facebook Reels?',
+        answer:
+          'Yes, for public Reels. Paste the Reel link the same way as any other Facebook video. If no caption track is exposed, Whisper transcribes the audio.',
+      },
+      {
+        question: 'Can I transcribe a video from a private Facebook group?',
+        answer:
+          'No. Group posts and friends-only content cannot be read without a session, and Clipwell does not accept Facebook credentials or cookies.',
+      },
+      {
+        question: 'Why are some names and words wrong?',
+        answer:
+          'Generated transcripts use speech recognition. Names, numbers, accents, music and overlapping speakers are common sources of errors. Captions uploaded by the creator are usually more accurate when they exist.',
+      },
+      {
+        question: 'Can I export the transcript as SRT, VTT or TXT?',
+        answer:
+          'Yes. Every finished transcript can be copied as plain text or downloaded as SRT, VTT or TXT, with timestamps included in the subtitle formats.',
+      },
+    ],
+    related: ['facebook-reels-downloader', 'video-to-text', 'instagram-transcript-generator'],
+    cardNote: 'Generate a timestamped transcript from a public Facebook video or Reel.',
+  },
+
+  'twitch-transcript-generator': {
+    slug: 'twitch-transcript-generator',
+    name: 'Twitch Transcript Generator',
+    platform: 'twitch',
+    mode: 'transcribe',
+    metaTitle: 'Twitch Transcript Generator - VODs & Clips | Clipwell',
+    metaDescription:
+      'Turn a public Twitch VOD, highlight or clip into a timestamped transcript. Load captions when exposed or transcribe with Whisper. Export SRT, VTT or TXT.',
+    eyebrow: 'Twitch transcript generator',
+    label: 'Twitch transcript generator',
+    headline: 'Turn a public Twitch VOD or clip',
+    headlineAccent: 'into timestamped text.',
+    intro: [
+      'Paste a public Twitch VOD, highlight or clip link and Clipwell reads the stream, then produces a transcript with timestamps. If Twitch exposes timed captions for that video, load them directly; otherwise Whisper transcribes the audio on the server.',
+      'The page is text-only: no video file is prepared, no Twitch login is used and live channels are not supported because there is no finished audio file to process.',
+    ],
+    glance: [
+      'Public Twitch VODs, highlights and clips',
+      'Platform captions loaded when Twitch exposes them',
+      'Whisper transcription for streams without captions',
+      'Timestamped text with SRT, VTT and TXT export',
+      'No login — live channels are not supported',
+    ],
+    steps: [
+      {
+        title: 'Copy the VOD or clip link',
+        body: 'Open the finished VOD, highlight or clip on Twitch and copy its address. VODs use twitch.tv/videos/<id>; clips use clips.twitch.tv/<slug> or /<channel>/clip/<slug>. A live channel page is not a finished video.',
+      },
+      {
+        title: 'Paste it above and press Transcribe',
+        body: 'Clipwell confirms the link is a Twitch video or clip before contacting the backend. The public item is read and the transcript panel opens.',
+      },
+      {
+        title: 'Load captions or transcribe',
+        body: 'If Twitch lists timed caption tracks, load them with one click. For any VOD or clip, Transcribe with AI fetches the audio and runs Whisper on the server. Long streams take proportionally longer and only one transcription runs at a time.',
+      },
+      {
+        title: 'Copy or export',
+        body: 'Copy plain text for notes or search, or download SRT, VTT or TXT for an editor or subtitle workflow.',
+      },
+    ],
+    features: [
+      {
+        title: 'VODs, highlights and clips',
+        body: 'The same flow covers full VODs, highlighted portions and short clips, as long as the link points to a finished public item.',
+      },
+      {
+        title: 'Captions or Whisper',
+        body: 'If timed captions are listed for the video, they can be loaded with their original timing. If not, Whisper builds timestamped segments from the audio.',
+      },
+      {
+        title: 'Long streams welcome',
+        body: 'There is no fixed VOD length limit. Multi-hour streams take longer on CPU, and the panel shows the current stage while Whisper works.',
+      },
+      {
+        title: 'Temporary output',
+        body: 'Transcripts expire automatically and the audio is not kept after the job finishes.',
+      },
+    ],
+    article: {
+      title: 'Transcribing Twitch VODs and clips: what to expect from a stream',
+      intro:
+        'Twitch audio is noisier than a typical YouTube video: game sound, music, alerts and chat interactions all compete with the streamer’s voice. That shapes what a transcript can deliver.',
+      sections: [
+        {
+          heading: 'Full VODs, highlights and clips',
+          body: [
+            'A VOD link points to a full broadcast saved by Twitch, a highlight is an edited excerpt and a clip is a short cut made by a viewer. Clipwell accepts all three public forms and keeps the transcript separate from the video file.',
+            'Live channels are rejected because there is no finished audio file to transcribe. Wait for the VOD to be published or use a clip once it exists.',
+          ],
+        },
+        {
+          heading: 'Captions and Whisper on stream audio',
+          body: [
+            'When Twitch lists timed captions for a video, the transcript panel can load them with their published timing. Many streams have no usable caption track, so Whisper transcribes the audio instead.',
+            'Expect more errors than in clean speech. Background music, sound effects, game dialogue, shouting and overlapping voices can confuse speech recognition, and names, game terms and slang are frequently misspelled. Long VODs take proportionally longer on CPU, with one transcription running at a time.',
+          ],
+        },
+        {
+          heading: 'Searching and storing a long transcript',
+          body: [
+            'A timestamped transcript is useful for finding a moment in a multi-hour stream, quoting a streamer, drafting chapter notes or creating subtitles. Plain text is handy for searching, while SRT and VTT keep the timings an editor needs.',
+            'Transcripts are held temporarily and expire automatically. Clipwell does not build a transcript library and does not keep the audio after the job finishes.',
+          ],
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How do I get a transcript of a Twitch VOD?',
+        answer:
+          'Open the finished public VOD, copy its link and paste it above. Press Transcribe, then load timed captions if Twitch lists them or run Transcribe with AI to transcribe the audio with Whisper. The result is shown with timestamps ready to copy or export.',
+      },
+      {
+        question: 'Can I transcribe a Twitch clip?',
+        answer:
+          'Yes. Paste a clips.twitch.tv link or a /clip/ URL. Short clips are quicker to process, and the transcript includes timestamps for each segment.',
+      },
+      {
+        question: 'Can I transcribe a live Twitch stream?',
+        answer:
+          'No. A live broadcast has no finished audio file to process. Wait for the VOD or use a clip once one has been created.',
+      },
+      {
+        question: 'How long does a long VOD take to transcribe?',
+        answer:
+          'There is no fixed length limit, but transcription runs on CPU and only one job runs at a time. A multi-hour VOD can take a long time; the progress panel shows the current stage and estimate when available.',
+      },
+      {
+        question: 'How accurate is a Twitch transcript?',
+        answer:
+          'It depends on the audio. Clean speech transcribes well; game sound, music, effects and overlapping voices increase errors, and names and game-specific terms are often wrong. Treat the transcript as a draft and review quotes.',
+      },
+      {
+        question: 'Are Twitch transcripts stored?',
+        answer:
+          'No. Transcripts are temporary and expire automatically, and the audio is not kept after the job finishes.',
+      },
+    ],
+    related: ['video-to-text', 'kick-transcript-generator', 'youtube-transcript-generator'],
+    cardNote: 'Transcribe a public Twitch VOD or clip with timestamps.',
+  },
+
+  'kick-transcript-generator': {
+    slug: 'kick-transcript-generator',
+    name: 'Kick Transcript Generator',
+    platform: 'kick',
+    mode: 'transcribe',
+    metaTitle: 'Kick Transcript Generator - VODs & Clips | Clipwell',
+    metaDescription:
+      'Generate a timestamped transcript from a public Kick VOD or clip. Whisper transcribes the audio on the server. Copy text or export SRT, VTT or TXT.',
+    eyebrow: 'Kick transcript generator',
+    label: 'Kick transcript generator',
+    headline: 'Turn a public Kick VOD or clip',
+    headlineAccent: 'into a timestamped transcript.',
+    intro: [
+      'Paste a public Kick VOD or clip link and Clipwell reads the stream, then returns the spoken words with timestamps. If Kick exposes timed captions for the video you can load them; in most cases Whisper transcribes the audio on the server.',
+      'The page is text-only: only the audio needed for transcription is fetched, no video file is prepared and no Kick login or cookies are used. Live channels are not supported.',
+    ],
+    glance: [
+      'Public Kick VODs and clips',
+      'Whisper speech recognition on the server',
+      'Timed captions loaded when Kick exposes them',
+      'Timestamped segments with SRT, VTT and TXT export',
+      'Text only — no video file prepared',
+    ],
+    steps: [
+      {
+        title: 'Copy the VOD or clip link',
+        body: 'Open the finished public VOD or clip on Kick and copy its address. VOD links usually contain ?video= or a /video path; clips contain ?clip= or a /clip path. A bare channel URL is not a media link.',
+      },
+      {
+        title: 'Paste it above and press Transcribe',
+        body: 'Clipwell validates the Kick link before contacting the backend, then reads the public item and opens the transcript panel.',
+      },
+      {
+        title: 'Load captions or run Whisper',
+        body: 'If timed caption tracks are listed, load them directly. Otherwise press Transcribe with AI to fetch the audio and run Whisper on the server. Longer VODs take longer and one transcription runs at a time.',
+      },
+      {
+        title: 'Copy or export the text',
+        body: 'Copy plain text for notes, or download SRT, VTT or TXT with timestamps for editing or subtitles.',
+      },
+    ],
+    features: [
+      {
+        title: 'VODs and clips, not live channels',
+        body: 'Kick links that identify a finished VOD or clip are handled. A live channel page has no finished audio and is rejected.',
+      },
+      {
+        title: 'Whisper on Clipwell’s server',
+        body: 'No paid transcription API and no account. Speech recognition runs on the backend.',
+      },
+      {
+        title: 'Timestamps kept',
+        body: 'Segments carry start and end times so you can match each line back to the stream.',
+      },
+      {
+        title: 'Temporary by design',
+        body: 'Transcripts expire automatically and the audio is not kept once the job finishes.',
+      },
+    ],
+    article: {
+      title: 'Kick VOD transcripts: stream audio, Whisper and realistic accuracy',
+      intro:
+        'Kick streams are often long, music-heavy and full of game audio. A transcript is still useful, but it helps to know what speech recognition can and cannot catch.',
+      sections: [
+        {
+          heading: 'Which Kick links can be transcribed',
+          body: [
+            'A finished VOD or a clip is required. Kick addresses usually include a query parameter such as ?video= or ?clip=, or a nested path under the channel name. Clipwell checks for those shapes before sending anything to the backend.',
+            'Live channels are not supported because there is no completed audio file to process. Wait until the VOD is available or find a clip of the moment you need.',
+          ],
+        },
+        {
+          heading: 'Captions and Whisper on Kick audio',
+          body: [
+            'Kick rarely exposes timed caption files to the extractor, so in most cases the transcript comes from Whisper listening to the audio. If a caption track is listed for a particular video, the transcript panel lets you load it with its original timings instead.',
+            'Whisper is good with clear speech and struggles with music, shouting, game dialogue, sound effects and overlapping voices. Streamer slang, player names and in-jokes are often misspelled. Treat the result as a draft before quoting it.',
+          ],
+        },
+        {
+          heading: 'Long streams and retention',
+          body: [
+            'Long VODs are allowed and take proportionally longer to process. Only one transcription runs at a time, and the panel shows the current stage and progress while Whisper works.',
+            'Transcripts are temporary and expire automatically. Clipwell does not build a transcript library and discards the audio after the job finishes.',
+          ],
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How do I get a transcript from a Kick VOD?',
+        answer:
+          'Open the finished public VOD, copy its link, paste it above and press Transcribe. Clipwell fetches only the audio and runs Whisper on the server, then shows timestamped text you can copy or export as SRT, VTT or TXT.',
+      },
+      {
+        question: 'Can I transcribe a Kick clip?',
+        answer:
+          'Yes. Paste the clip link, including its ?clip= parameter or /clip path. Short clips finish much faster than full VODs.',
+      },
+      {
+        question: 'Can I transcribe a live Kick stream?',
+        answer:
+          'No. Live channels have no finished audio file. Wait for the VOD to be published or use a clip.',
+      },
+      {
+        question: 'How accurate is a Kick transcript?',
+        answer:
+          'Clear speech transcribes well, but music, game sound, effects and overlapping voices cause errors, and names or slang are often wrong. Review anything you plan to quote or publish.',
+      },
+      {
+        question: 'Is there a length limit?',
+        answer:
+          'No fixed limit. Long VODs take proportionally longer on CPU, and only one transcription runs at a time to keep the server responsive.',
+      },
+      {
+        question: 'Are my Kick transcripts stored?',
+        answer:
+          'No. Transcripts are temporary and expire automatically, and the audio is not retained after the job finishes.',
+      },
+    ],
+    related: ['video-to-text', 'twitch-transcript-generator', 'tiktok-transcript-generator'],
+    cardNote: 'Transcribe a public Kick VOD or clip with Whisper and timestamps.',
   },
 };
 
 export const TOOL_SLUGS = Object.keys(TOOLS);
+
+export const FEATURED_TOOL_SLUGS = [
+  'youtube-to-mp3',
+  'tiktok-to-mp3',
+  'instagram-reels-downloader',
+  'youtube-shorts-downloader',
+  'youtube-transcript-generator',
+  'video-to-text',
+] as const;
 
 export function toolsForPlatform(platform: PlatformKey): ToolContent[] {
   return TOOL_SLUGS.map((slug) => TOOLS[slug]).filter((tool) => tool.platform === platform);
