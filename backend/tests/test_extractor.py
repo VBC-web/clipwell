@@ -9,7 +9,6 @@ from typing import Any
 import pytest
 
 from app.extractor import (
-    _YOUTUBE_FALLBACK_CLIENTS,
     YtDlpService,
     _classify_error,
     _unwrap_single_post,
@@ -27,10 +26,6 @@ from app.url_policy import Platform
             "platform_blocked",
         ),
         (
-            "ERROR: [youtube] abc: PoTokenProviderError: bgutil provider rejected request",
-            "platform_blocked",
-        ),
-        (
             "ERROR: [youtube] abc: Video unavailable. This video is private",
             "private_media",
         ),
@@ -42,10 +37,6 @@ from app.url_policy import Platform
             "ERROR: [youtube] abc: Requested format is not available",
             "unsupported_media",
         ),
-        (
-            "ERROR: [youtube] abc: bgutil script provider timed out after 15.0 seconds",
-            "extract_timeout",
-        ),
     ],
 )
 def test_ytdlp_errors_map_to_client_safe_messages(stderr: str, expected_code: str) -> None:
@@ -55,6 +46,7 @@ def test_ytdlp_errors_map_to_client_safe_messages(stderr: str, expected_code: st
     assert "ERROR" not in error.message
     assert "--cookies" not in error.message
     assert "PoTokenProviderError" not in error.message
+    assert "bgutil" not in error.message
 
 
 def test_multi_media_tweet_collapses_to_its_first_item() -> None:
@@ -346,211 +338,6 @@ def test_unlimited_platform_downloads_skip_size_cap(tmp_path, base_settings) -> 
             )
         )
     assert excinfo.value.code == "file_too_large"
-
-
-def test_youtube_uses_po_token_provider_and_client_order(base_settings) -> None:
-    service = YtDlpService(base_settings)
-
-    base_args = service._base_args()
-    assert "--extractor-args" not in base_args
-
-    platform_args = service._platform_args(
-        "https://www.youtube.com/watch?v=abcdefghijk", Platform.YOUTUBE
-    )
-    assert "--extractor-args" in platform_args
-    assert "youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416" in platform_args
-    # The HTTP provider is the only supported path; the packaged script
-    # providers must be pointed away so yt-dlp never spawns Deno to check them.
-    assert any(
-        arg.startswith("youtubepot-bgutilscript:server_home=") for arg in platform_args
-    )
-    # yt-dlp's own client order is the default: forcing one client can return
-    # no playable formats and forces an expensive second fetch.
-    assert not any(arg.startswith("youtube:player_client=") for arg in platform_args)
-    assert _YOUTUBE_FALLBACK_CLIENTS == "mweb,tv,web_safari"
-
-    # An explicit override is still honoured when an operator sets it.
-    overridden = service._platform_args(
-        "https://www.youtube.com/watch?v=abcdefghijk",
-        Platform.YOUTUBE,
-        player_client="web_safari",
-    )
-    assert "youtube:player_client=web_safari" in overridden
-
-    # Other platforms must not receive YouTube-only extractor arguments.
-    tiktok_args = service._platform_args(
-        "https://www.tiktok.com/@creator/video/123456789", Platform.TIKTOK
-    )
-    assert not any("youtubepot" in arg for arg in tiktok_args)
-
-
-def test_youtube_audio_download_retries_with_fallback_client(
-    tmp_path, base_settings
-) -> None:
-    script = tmp_path / "fallback_ytdlp.py"
-    script.write_text(
-        "import sys\n"
-        "from pathlib import Path\n"
-        "args = sys.argv[1:]\n"
-        "if 'youtube:player_client=web_safari' in args:\n"
-        "    print('ERROR: [youtube] abc: No video formats found!', file=sys.stderr)\n"
-        "    raise SystemExit(1)\n"
-        "target = Path(args[args.index('-o') + 1].replace('%(ext)s', 'webm'))\n"
-        "target.parent.mkdir(parents=True, exist_ok=True)\n"
-        "target.write_bytes(b'audio-bytes')\n"
-        "print('[download] 100.0% of 1.00KiB in 00:00')\n"
-        "raise SystemExit(0)\n",
-        encoding="utf-8",
-    )
-    settings = base_settings.model_copy(update={"ytdlp_path": str(script)})
-    service = YtDlpService(settings)
-
-    result = asyncio.run(
-        service.download_audio(
-            "https://www.youtube.com/watch?v=abcdefghijk",
-            Platform.YOUTUBE,
-            tmp_path / "audio-work",
-            timeout=10,
-        )
-    )
-
-    assert result.name == "audio.webm"
-    assert result.read_bytes() == b"audio-bytes"
-
-
-def test_youtube_download_reuses_extraction_client(tmp_path, base_settings) -> None:
-    script = tmp_path / "client_ytdlp.py"
-    script.write_text(
-        "import sys\n"
-        "from pathlib import Path\n"
-        "args = sys.argv[1:]\n"
-        "if 'youtube:player_client=web_safari' in args:\n"
-        "    print('ERROR: [youtube] abc: Sign in to confirm you are not a bot', file=sys.stderr)\n"
-        "    raise SystemExit(1)\n"
-        "target = Path(args[args.index('-o') + 1].replace('%(ext)s', 'mp4'))\n"
-        "target.parent.mkdir(parents=True, exist_ok=True)\n"
-        "target.write_bytes(b'video-bytes')\n"
-        "print('[download] 100.0% of 1.00KiB')\n"
-        "raise SystemExit(0)\n",
-        encoding="utf-8",
-    )
-    settings = base_settings.model_copy(update={"ytdlp_path": str(script)})
-    service = YtDlpService(settings)
-    plan = OptionPlan(
-        id="v360",
-        kind="video",
-        label="360p",
-        ext="mp4",
-        selector="best[height<=360]",
-    )
-
-    result = asyncio.run(
-        service.download(
-            "https://www.youtube.com/watch?v=abcdefghijk",
-            plan,
-            tmp_path / "video-work",
-            lambda percent, eta=None: None,
-            platform=Platform.YOUTUBE,
-            player_client=_YOUTUBE_FALLBACK_CLIENTS,
-        )
-    )
-
-    assert result.name == "media.mp4"
-    assert result.read_bytes() == b"video-bytes"
-
-
-def test_youtube_download_uses_cached_info(tmp_path, base_settings) -> None:
-    script = tmp_path / "info_ytdlp.py"
-    script.write_text(
-        "import sys\n"
-        "from pathlib import Path\n"
-        "args = sys.argv[1:]\n"
-        "if '--load-info-json' not in args:\n"
-        "    print('ERROR: expected cached info', file=sys.stderr)\n"
-        "    raise SystemExit(1)\n"
-        "if any(arg.startswith('https://') for arg in args):\n"
-        "    print('ERROR: unexpected live URL', file=sys.stderr)\n"
-        "    raise SystemExit(1)\n"
-        "target = Path(args[args.index('-o') + 1].replace('%(ext)s', 'mp4'))\n"
-        "target.parent.mkdir(parents=True, exist_ok=True)\n"
-        "target.write_bytes(b'cached-video')\n"
-        "print('[download] 100.0% of 1.00KiB')\n"
-        "raise SystemExit(0)\n",
-        encoding="utf-8",
-    )
-    settings = base_settings.model_copy(update={"ytdlp_path": str(script)})
-    service = YtDlpService(settings)
-    plan = OptionPlan(
-        id="v360",
-        kind="video",
-        label="360p",
-        ext="mp4",
-        selector="best[height<=360]",
-    )
-
-    result = asyncio.run(
-        service.download(
-            "https://www.youtube.com/watch?v=abcdefghijk",
-            plan,
-            tmp_path / "cached-work",
-            lambda percent, eta=None: None,
-            platform=Platform.YOUTUBE,
-            info_json='{"_type":"video","id":"abc","formats":[]}',
-        )
-    )
-
-    assert result.name == "media.mp4"
-    assert result.read_bytes() == b"cached-video"
-    assert not (tmp_path / "cached-work" / "source.info.json").exists()
-
-
-def test_warm_pot_provider_generates_a_token(base_settings) -> None:
-    import http.server
-    import json
-    import threading
-
-    seen: list[dict[str, Any]] = []
-
-    class Handler(http.server.BaseHTTPRequestHandler):
-        def do_POST(self) -> None:  # noqa: N802 - stdlib naming
-            length = int(self.headers.get("Content-Length", "0"))
-            seen.append({"path": self.path, "body": json.loads(self.rfile.read(length))})
-            payload = json.dumps({"poToken": "warm-token"}).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(payload)))
-            self.end_headers()
-            self.wfile.write(payload)
-
-        def log_message(self, *args: Any) -> None:
-            return
-
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        settings = base_settings.model_copy(
-            update={"pot_provider_url": f"http://127.0.0.1:{server.server_port}"}
-        )
-        service = YtDlpService(settings)
-        assert service.pot_provider_ready is None
-        assert asyncio.run(service.warm_pot_provider(timeout=5)) is True
-        assert service.pot_provider_ready is True
-    finally:
-        server.shutdown()
-        thread.join(timeout=5)
-
-    assert seen and seen[0]["path"] == "/get_pot"
-    assert seen[0]["body"]["content_binding"] == "clipwell-warmup"
-
-
-def test_warm_pot_provider_reports_failure(base_settings) -> None:
-    settings = base_settings.model_copy(
-        update={"pot_provider_url": "http://127.0.0.1:9"}
-    )
-    service = YtDlpService(settings)
-    assert asyncio.run(service.warm_pot_provider(timeout=1)) is False
-    assert service.pot_provider_ready is False
 
 
 def test_tiktok_direct_universal_data(monkeypatch) -> None:

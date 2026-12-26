@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import importlib.metadata
 import json
 import logging
 import mimetypes
@@ -12,7 +11,6 @@ import signal
 import subprocess
 import sys
 import time
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -37,22 +35,10 @@ from .tiktok import (
 
 logger = logging.getLogger("clipwell.extractor")
 
-# Only used when the normal client order cannot read a video. Broader client
-# sets trade speed for resilience.
-_YOUTUBE_FALLBACK_CLIENTS = "mweb,tv,web_safari"
-_YOUTUBE_RETRY_CODES = {
-    "platform_blocked",
-    "extract_failed",
-    "unsupported_media",
-    "extract_timeout",
-}
-
 _PROGRESS_RE = re.compile(r"\[download\]\s+(\d{1,3}(?:\.\d+)?)%")
 _LANG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,34}$")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _MEDIA_EXT_RE = re.compile(r"^[a-z0-9]{1,6}$")
-# Throwaway binding used only for the startup warmup token.
-_POT_WARMUP_BINDING = "clipwell-warmup"
 
 _ERROR_RULES: list[tuple[re.Pattern[str], str, str, int]] = [
     (
@@ -71,27 +57,23 @@ _ERROR_RULES: list[tuple[re.Pattern[str], str, str, int]] = [
             re.I,
         ),
         "platform_blocked",
-        "This platform is asking for a browser sign-in or bot check. Clipwell does not use accounts "
-        "or cookies, so this public link cannot be read right now. Try again later or use the "
-        "platform's own download option.",
+        "This platform is asking for a browser sign-in or bot check. The operator can set a "
+        "cookies.txt file (COOKIES_FILE) or a proxy so signed-in browsers can reach public links. "
+        "Try again later or use the platform's own download option.",
         502,
     ),
     (
-        # A PO-token timeout is a provider problem, not evidence that the video
-        # is blocked, so it must be checked before the generic bgutil rule.
         re.compile(r"timed out|timeout", re.I),
         "extract_timeout",
         "The platform took too long to respond. Try again in a moment.",
         504,
     ),
     (
-        # The bgutil provider is the only access-token source. If it is down,
-        # yt-dlp may surface one of these messages instead of a bot check.
         re.compile(r"po token|po_token|pot provider|bgutil|get_pot|provider rejected", re.I),
         "platform_blocked",
-        "This platform is asking for a browser sign-in or bot check. Clipwell does not use accounts "
-        "or cookies, so this public link cannot be read right now. Try again later or use the "
-        "platform's own download option.",
+        "This platform is asking for a browser sign-in or bot check. The operator can set a "
+        "cookies.txt file (COOKIES_FILE) or a proxy so signed-in browsers can reach public links. "
+        "Try again later or use the platform's own download option.",
         502,
     ),
     (
@@ -142,8 +124,8 @@ _ERROR_RULES: list[tuple[re.Pattern[str], str, str, int]] = [
     (
         re.compile(r"ip address is blocked|blocked from accessing this post", re.I),
         "platform_blocked",
-        "This platform is blocking requests from this server. Clipwell does not "
-        "use accounts or cookies, so this public link cannot be read right now. "
+        "This platform is blocking requests from this server. The operator can set a "
+        "cookies.txt file (COOKIES_FILE) or a proxy so signed-in browsers can reach public links. "
         "Try again later or use the platform's own download option.",
         502,
     ),
@@ -428,7 +410,6 @@ class YtDlpService:
         self._node = _resolve_node()
         self._extract_cache: dict[str, tuple[float, 'Extraction']] = {}
         self._extract_cache_ttl = getattr(settings, 'extract_cache_ttl_seconds', 300)
-        self._pot_ready: bool | None = None
         if self._command is None:
             logger.error(
                 "yt-dlp is not available. Install it or set YTDLP_PATH to a working executable."
@@ -452,188 +433,8 @@ class YtDlpService:
         return self._node is not None
 
     @property
-    def pot_provider_configured(self) -> bool:
-        return bool(self.settings.pot_provider_url)
-
-    async def check_pot_provider(self, timeout: float = 3.0) -> dict[str, Any]:
-        """Ping the bgutil provider without exposing its errors to clients."""
-
-        base_url = (self.settings.pot_provider_url or "").rstrip("/")
-        if not base_url:
-            return {"status": "fail", "reason": "not_configured", "provider": None}
-
-        started = time.monotonic()
-
-        def ping() -> tuple[int, dict[str, Any]]:
-            with urllib.request.urlopen(f"{base_url}/ping", timeout=timeout) as response:
-                body = response.read(4096).decode("utf-8", "replace")
-                return response.status, json.loads(body)
-
-        try:
-            status_code, payload = await asyncio.to_thread(ping)
-        except Exception as exc:
-            logger.warning("POT provider health check failed: %s", exc)
-            return {
-                "status": "fail",
-                "reason": type(exc).__name__,
-                "provider": base_url,
-            }
-
-        healthy = status_code == 200 and isinstance(payload, dict)
-        self._pot_ready = healthy
-        return {
-            "status": "ok" if healthy else "fail",
-            "provider": base_url,
-            "version": payload.get("version") if isinstance(payload, dict) else None,
-            "uptimeSeconds": payload.get("server_uptime") if isinstance(payload, dict) else None,
-            "latencyMs": round((time.monotonic() - started) * 1000),
-        }
-
-    @property
     def available(self) -> bool:
         return self._command is not None
-
-    @property
-    def pot_provider_ready(self) -> bool | None:
-        """Last known provider reachability, or None before the first probe."""
-
-        return self._pot_ready
-
-    async def warm_pot_provider(self, timeout: float = 45.0) -> bool:
-        """Generate one throwaway token so the first visitor does not pay for it.
-
-        bgutil boots BotGuard lazily. On a fresh container the first
-        ``/get_pot`` call can take longer than yt-dlp's 20s provider timeout,
-        which surfaces to the user as a bot-check failure on a perfectly valid
-        link. Asking for a token at startup moves that cost off the critical
-        path.
-        """
-
-        base_url = (self.settings.pot_provider_url or "").rstrip("/")
-        if not base_url:
-            return False
-
-        def request_token() -> bool:
-            payload = json.dumps({"content_binding": _POT_WARMUP_BINDING}).encode()
-            request = urllib.request.Request(
-                f"{base_url}/get_pot",
-                data=payload,
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                status_code = response.status
-                body = json.loads(response.read(8192).decode("utf-8", "replace"))
-            return status_code == 200 and isinstance(body.get("poToken"), str)
-
-        try:
-            warmed = await asyncio.to_thread(request_token)
-        except Exception as exc:
-            logger.warning("POT provider warmup failed: %s", exc)
-            warmed = False
-
-        self._pot_ready = warmed
-        return warmed
-
-    async def refresh_pot_ready(self) -> bool:
-        result = await self.check_pot_provider(timeout=4.0)
-        return result.get("status") == "ok"
-
-    async def pot_diagnostics(self) -> dict[str, Any]:
-        """Safe, backend-side diagnostics for the POT provider integration.
-
-        Returns only observational status — no secrets, no provider internals,
-        no environment variables. Safe to expose on a health endpoint.
-        """
-
-        provider_url = (self.settings.pot_provider_url or "").rstrip("/")
-        provider_reachable = False
-        provider_version = None
-        provider_uptime = None
-        provider_latency_ms = None
-
-        if provider_url:
-            ping = await self.check_pot_provider(timeout=4.0)
-            provider_reachable = ping.get("status") == "ok"
-            provider_version = ping.get("version")
-            provider_uptime = ping.get("uptimeSeconds")
-            provider_latency_ms = ping.get("latencyMs")
-
-        # Is the bgutil-ytdlp-pot-provider package installed in this env?
-        plugin_installed = False
-        plugin_version = None
-        try:
-            plugin_version = importlib.metadata.version("bgutil-ytdlp-pot-provider")
-            plugin_installed = True
-        except importlib.metadata.PackageNotFoundError:
-            plugin_installed = False
-
-        # Does yt-dlp list the bgutil HTTP provider among its PO token sources?
-        # Run a lightweight yt-dlp invocation that initializes the POT subsystem
-        # against a public YouTube video and scan verbose stderr for the provider
-        # name. This confirms yt-dlp actually discovers the bgutil plugin at
-        # runtime, not just that the package is installed.
-        ytdlp_sees_provider = False
-        ytdlp_note = None
-        if self._command and provider_reachable and plugin_installed:
-            try:
-                proc = await asyncio.create_subprocess_exec(
-                    *(self._command + [
-                        "--verbose", "--no-warnings", "--no-cache-dir",
-                        "--no-playlist", "--dump-single-json", "--skip-download",
-                        "--extractor-args",
-                        f"youtubepot-bgutilhttp:base_url={provider_url}",
-                        "--extractor-args",
-                        "youtubepot-bgutilscript:server_home="
-                        + str(self.settings.temp_path / "_no_script_pot"),
-                        "--js-runtimes", "deno",
-                        "--remote-components", "ejs:github",
-                        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-                    ]),
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                    env=self._env(),
-                    **self._popen_kwargs(),
-                )
-                try:
-                    _, stderr = await asyncio.wait_for(
-                        proc.communicate(), timeout=60.0
-                    )
-                    stderr_text = stderr.decode("utf-8", "replace")
-                    if "bgutil:http" in stderr_text:
-                        ytdlp_sees_provider = True
-                    # Capture the first PO-token-related line for the report.
-                    for line in stderr_text.splitlines():
-                        if "PO Token" in line or "bgutil" in line.lower():
-                            ytdlp_note = line.strip()[:200]
-                            break
-                except asyncio.TimeoutError:
-                    try:
-                        proc.kill()
-                    except ProcessLookupError:
-                        pass
-                    ytdlp_note = "yt-dlp diagnostic timed out"
-            except (OSError, subprocess.SubprocessError) as exc:
-                ytdlp_note = f"yt-dlp diagnostic could not run: {type(exc).__name__}"
-
-        # Is the provider warmed up (has it issued at least one token)?
-        pot_ready = self._pot_ready
-
-        return {
-            "provider_url": provider_url or "not configured",
-            "provider_reachable": provider_reachable,
-            "provider_version": provider_version,
-            "provider_uptime_seconds": provider_uptime,
-            "provider_latency_ms": provider_latency_ms,
-            "plugin_installed": plugin_installed,
-            "plugin_version": plugin_version,
-            "ytdlp_sees_provider": ytdlp_sees_provider,
-            "ytdlp_note": ytdlp_note,
-            "pot_provider_ready": pot_ready,
-            "ytdlp_available": self._command is not None,
-            "ffmpeg_available": self._ffmpeg is not None,
-            "deno_available": self._deno is not None,
-        }
 
     @property
     def ffmpeg_available(self) -> bool:
@@ -679,6 +480,9 @@ class YtDlpService:
         proxy = self.settings.http_proxy or self.settings.proxy_url
         if proxy:
             args.extend(["--proxy", proxy])
+        cookies = self.settings.cookies_file
+        if cookies:
+            args.extend(["--cookies", cookies])
         if self._ffmpeg:
             args.extend(["--ffmpeg-location", self._ffmpeg])
         return args
@@ -696,32 +500,10 @@ class YtDlpService:
         is_kick = (platform is not None and platform.value == "kick") or "kick.com" in lowered
 
         if is_youtube:
-            if self.settings.pot_provider_url:
-                # yt-dlp resolves PO tokens through the bgutil HTTP plugin. The
-                # plugin caches VisitorData and tokens; the backend never uses
-                # cookies or account sessions.
-                args.extend(
-                    [
-                        "--extractor-args",
-                        f"youtubepot-bgutilhttp:base_url={self.settings.pot_provider_url}",
-                        # The pip package also ships the "script" providers,
-                        # which spawn Deno at startup to check their version.
-                        # That check has a hard 15s timeout and, on a cold
-                        # machine, blows past it and fails the whole extraction
-                        # with a fake bot-check error. The HTTP provider above
-                        # is the supported path, so point the script providers
-                        # at a path that cannot exist: yt-dlp then marks them
-                        # unavailable instantly instead of probing Deno.
-                        "--extractor-args",
-                        "youtubepot-bgutilscript:server_home="
-                        + str(self.settings.temp_path / "_no_script_pot"),
-                    ]
-                )
-            # By default let yt-dlp choose its own client order: it currently
-            # prefers the TV/visionOS clients, which return every format in one
-            # request without a bot check. Forcing ``web_safari`` makes some
-            # videos fail with "Requested format is not available", costing a
-            # full second fetch. Operators can still pin clients explicitly.
+            # Let yt-dlp choose its own client order (default behaviour) — this
+            # returns the full format list in one request without a bot check.
+            # Operators can pin clients explicitly via YOUTUBE_PLAYER_CLIENT or
+            # a per-call override, but that is not the default.
             players = (player_client or self.settings.youtube_player_client or "").strip()
             if players:
                 args.extend(["--extractor-args", f"youtube:player_client={players}"])
@@ -881,8 +663,6 @@ class YtDlpService:
         if _cached and (_t.monotonic() - _cached[0]) < self._extract_cache_ttl:
             logger.debug("extract cache hit: %s", _key)
             return _cached[1]
-        used_youtube_fallback = False
-        youtube_client: str | None = None
         if platform == Platform.TIKTOK:
             # TikTok uses the fast direct+tikwm resolver instead of yt-dlp.
             media = await resolve_tiktok(url, self.settings)
@@ -935,50 +715,11 @@ class YtDlpService:
             self._extract_cache[_key] = (now, _result)
             return _result
         elif platform == Platform.YOUTUBE:
-            try:
-                info = await self._run_json(url, platform)
-            except AppError as exc:
-                if exc.code not in _YOUTUBE_RETRY_CODES:
-                    raise
-                logger.info(
-                    "YouTube fast client failed (%s); retrying with fallback clients",
-                    exc.code,
-                )
-                info = await self._run_json(
-                    url,
-                    platform,
-                    timeout=self.settings.extract_timeout_seconds,
-                    player_client=_YOUTUBE_FALLBACK_CLIENTS,
-                )
-                used_youtube_fallback = True
-                youtube_client = _YOUTUBE_FALLBACK_CLIENTS
+            info = await self._run_json(url, platform)
         else:
             info = await self._run_json(url, platform)
 
         info = _unwrap_single_post(info, url)
-
-        # YouTube's fastest web client occasionally returns a page without
-        # playable formats (SABR-only experiments). Retry with a broader client
-        # set only in that case, so normal links stay fast.
-        if (
-            platform == Platform.YOUTUBE
-            and not used_youtube_fallback
-            and not _has_playable_formats(info)
-        ):
-            logger.info("YouTube fast client returned no formats; retrying with fallback clients")
-            try:
-                fallback_info = await self._run_json(
-                    url,
-                    platform,
-                    timeout=self.settings.extract_timeout_seconds,
-                    player_client=_YOUTUBE_FALLBACK_CLIENTS,
-                )
-            except AppError:
-                logger.warning("YouTube fallback client also failed")
-            else:
-                if _has_playable_formats(fallback_info):
-                    info = fallback_info
-                    youtube_client = _YOUTUBE_FALLBACK_CLIENTS
 
         if _is_live(info):
             raise AppError(
@@ -1035,17 +776,6 @@ class YtDlpService:
         )
         captions = _caption_tracks(info)
 
-        cached_info: str | None = None
-        if platform == Platform.YOUTUBE:
-            try:
-                cached_info = json.dumps(
-                    _slim_download_info(info),
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                )
-            except (TypeError, ValueError):
-                logger.warning("Could not cache download info for %s", url)
-
         _result = Extraction(
             platform=platform,
             source_url=url,
@@ -1057,8 +787,6 @@ class YtDlpService:
             duration_seconds=duration,
             options=options,
             captions=captions,
-            player_client=youtube_client,
-            info_json=cached_info,
         )
         now = _t.monotonic()
         # Drop stale entries so the in-process cache cannot grow without bound
@@ -1148,159 +876,97 @@ class YtDlpService:
             or "youtu.be" in lowered
         )
 
-        # Reusing the extraction result skips a second metadata fetch. The slim
-        # info file only lives in the job's private work directory.
-        info_path: Path | None = None
-        if is_youtube and info_json:
-            try:
-                info_path = workdir / "source.info.json"
-                info_path.write_text(info_json, encoding="utf-8")
-                info_path.chmod(0o600)
-            except OSError:
-                logger.warning("Could not write cached media info; extracting live instead")
-                info_path = None
+        # Single direct download attempt, mirroring the ig-bulk-downloader
+        # approach: no cached info JSON, no forced player client, no PO-token
+        # provider args. yt-dlp resolves and downloads in one invocation.
+        platform_args = self._platform_args(url, platform)
+        args = (
+            self._base_args()
+            + platform_args
+            + common_args
+            + [url]
+        )
 
-        # Each attempt is (player client, cached info file). Cached info skips a
-        # second metadata fetch, but the format URLs in it only carry the PO
-        # token minted during extraction. When those URLs are refused there is
-        # nothing to repair, so a YouTube download always keeps a second attempt
-        # that ignores the cache and extracts live with a fresh token.
-        plans: list[tuple[str | None, Path | None]] = []
-        if info_path is not None:
-            plans.append((None, info_path))
-            plans.append((_YOUTUBE_FALLBACK_CLIENTS, None))
-        elif is_youtube:
-            if player_client:
-                # Reuse the client that succeeded during extraction so a video
-                # does not pay for the fast client failing a second time.
-                plans.append((player_client, None))
-                if player_client != _YOUTUBE_FALLBACK_CLIENTS:
-                    plans.append((_YOUTUBE_FALLBACK_CLIENTS, None))
-            else:
-                plans.append((None, None))
-                plans.append((_YOUTUBE_FALLBACK_CLIENTS, None))
-        else:
-            plans.append((None, None))
-
-        last_error: AppError | None = None
-        for index, (client, attempt_info) in enumerate(plans):
-            platform_args = (
-                []
-                if attempt_info is not None
-                else self._platform_args(url, platform, client)
+        try:
+            process = await asyncio.create_subprocess_exec(
+                *(self._command + args),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                env=self._env(),
+                **self._popen_kwargs(),
             )
-            source_args = (
-                ["--load-info-json", str(attempt_info)]
-                if attempt_info is not None
-                else [url]
-            )
-            args = (
-                self._base_args()
-                + platform_args
-                + common_args
-                + source_args
-            )
+        except (FileNotFoundError, OSError):
+            logger.exception("Could not start yt-dlp download")
+            raise AppError(
+                "service_unavailable",
+                "The download service is unavailable. Try again later.",
+                status_code=503,
+            ) from None
 
+        async def consume() -> tuple[int, str]:
+            stderr_chunks: list[bytes] = []
+
+            async def read_stderr() -> None:
+                assert process.stderr is not None
+                while True:
+                    chunk = await process.stderr.read(8192)
+                    if not chunk:
+                        break
+                    if sum(len(item) for item in stderr_chunks) < 64_000:
+                        stderr_chunks.append(chunk)
+
+            stderr_task = asyncio.create_task(read_stderr())
+            assert process.stdout is not None
             try:
-                process = await asyncio.create_subprocess_exec(
-                    *(self._command + args),
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                    env=self._env(),
-                    **self._popen_kwargs(),
-                )
-            except (FileNotFoundError, OSError):
-                logger.exception("Could not start yt-dlp download")
-                raise AppError(
-                    "service_unavailable",
-                    "The download service is unavailable. Try again later.",
-                    status_code=503,
-                ) from None
+                while True:
+                    line = await process.stdout.readline()
+                    if not line:
+                        break
+                    text = line.decode("utf-8", "replace")
+                    if on_stage is not None:
+                        if "[Merger]" in text or "[VideoConvertor]" in text:
+                            on_stage("merging", "Merging video and audio")
+                        elif "[ExtractAudio]" in text or "[FixupM3u8]" in text:
+                            on_stage("processing", "Converting the file")
+                    match = _PROGRESS_RE.search(text)
+                    if not match:
+                        continue
+                    try:
+                        percent = max(0, min(100, int(float(match.group(1)))))
+                    except ValueError:
+                        continue
+                    eta = None
+                    eta_match = re.search(r"ETA\s+(\d{1,2}):(\d{2})(?::(\d{2}))?", text)
+                    if eta_match:
+                        parts = [int(x) for x in eta_match.groups() if x is not None]
+                        if len(parts) == 2:
+                            eta = parts[0] * 60 + parts[1]
+                        elif len(parts) == 3:
+                            eta = parts[0] * 3600 + parts[1] * 60 + parts[2]
+                    try:
+                        on_progress(percent, eta)
+                    except Exception:  # Progress reporting must never break a download.
+                        logger.exception("Progress callback failed")
+            finally:
+                await stderr_task
+            code = await process.wait()
+            return code, b"".join(stderr_chunks).decode("utf-8", "replace")
 
-            async def consume() -> tuple[int, str]:
-                stderr_chunks: list[bytes] = []
+        try:
+            return_code, stderr_text = await asyncio.wait_for(
+                consume(), timeout=job_timeout
+            )
+        except asyncio.TimeoutError:
+            await self._terminate(process)
+            raise AppError(
+                "download_timeout",
+                "The download took too long and was stopped. Try a smaller format or try again later.",
+                status_code=504,
+            ) from None
 
-                async def read_stderr() -> None:
-                    assert process.stderr is not None
-                    while True:
-                        chunk = await process.stderr.read(8192)
-                        if not chunk:
-                            break
-                        if sum(len(item) for item in stderr_chunks) < 64_000:
-                            stderr_chunks.append(chunk)
-
-                stderr_task = asyncio.create_task(read_stderr())
-                assert process.stdout is not None
-                try:
-                    while True:
-                        line = await process.stdout.readline()
-                        if not line:
-                            break
-                        text = line.decode("utf-8", "replace")
-                        if on_stage is not None:
-                            if "[Merger]" in text or "[VideoConvertor]" in text:
-                                on_stage("merging", "Merging video and audio")
-                            elif "[ExtractAudio]" in text or "[FixupM3u8]" in text:
-                                on_stage("processing", "Converting the file")
-                        match = _PROGRESS_RE.search(text)
-                        if not match:
-                            continue
-                        try:
-                            percent = max(0, min(100, int(float(match.group(1)))))
-                        except ValueError:
-                            continue
-                        eta = None
-                        eta_match = re.search(r"ETA\s+(\d{1,2}):(\d{2})(?::(\d{2}))?", text)
-                        if eta_match:
-                            parts = [int(x) for x in eta_match.groups() if x is not None]
-                            if len(parts) == 2:
-                                eta = parts[0] * 60 + parts[1]
-                            elif len(parts) == 3:
-                                eta = parts[0] * 3600 + parts[1] * 60 + parts[2]
-                        try:
-                            on_progress(percent, eta)
-                        except Exception:  # Progress reporting must never break a download.
-                            logger.exception("Progress callback failed")
-                finally:
-                    await stderr_task
-                code = await process.wait()
-                return code, b"".join(stderr_chunks).decode("utf-8", "replace")
-
-            try:
-                return_code, stderr_text = await asyncio.wait_for(
-                    consume(), timeout=job_timeout
-                )
-            except asyncio.TimeoutError:
-                await self._terminate(process)
-                raise AppError(
-                    "download_timeout",
-                    "The download took too long and was stopped. Try a smaller format or try again later.",
-                    status_code=504,
-                ) from None
-
-            if return_code == 0:
-                break
-
+        if return_code != 0:
             logger.warning("yt-dlp download failed: %s", stderr_text[-3000:])
-            error = _classify_error(stderr_text)
-            if (
-                index == 0
-                and len(plans) > 1
-                and error.code in _YOUTUBE_RETRY_CODES
-            ):
-                last_error = error
-                for leftover in workdir.iterdir():
-                    if leftover.is_file():
-                        leftover.unlink(missing_ok=True)
-                logger.info(
-                    "YouTube download failed with the first client set (%s); retrying with a live extraction",
-                    error.code,
-                )
-                continue
-            raise error
-        else:
-            assert last_error is not None
-            raise last_error
+            raise _classify_error(stderr_text)
 
         candidates = [
             path
@@ -1309,8 +975,6 @@ class YtDlpService:
             and not path.name.endswith((".part", ".ytdl", ".temp"))
             and path.suffix.lower() != ".json"
         ]
-        if info_path is not None:
-            info_path.unlink(missing_ok=True)
         if not candidates:
             raise AppError(
                 "download_failed",
@@ -1598,115 +1262,90 @@ class YtDlpService:
             or "youtube.com" in lowered
             or "youtu.be" in lowered
         )
-        clients: list[str | None] = [None]
-        if is_youtube:
-            clients.append(_YOUTUBE_FALLBACK_CLIENTS)
 
-        last_error: AppError | None = None
-        for index, player_client in enumerate(clients):
-            args = (
-                self._base_args()
-                + self._platform_args(url, platform, player_client)
-                + common_args
-                + [url]
+        args = (
+            self._base_args()
+            + self._platform_args(url, platform)
+            + common_args
+            + [url]
+        )
+
+        try:
+            process = await asyncio.create_subprocess_exec(
+                *(self._command + args),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                env=self._env(),
+                **self._popen_kwargs(),
             )
+        except (FileNotFoundError, OSError):
+            logger.exception("Could not start yt-dlp audio download")
+            raise AppError(
+                "service_unavailable",
+                "The transcription service is unavailable. Try again later.",
+                status_code=503,
+            ) from None
 
+        async def consume() -> tuple[int, str]:
+            stderr_chunks: list[bytes] = []
+
+            async def read_stderr() -> None:
+                assert process.stderr is not None
+                while True:
+                    chunk = await process.stderr.read(8192)
+                    if not chunk:
+                        break
+                    if sum(len(item) for item in stderr_chunks) < 64_000:
+                        stderr_chunks.append(chunk)
+
+            stderr_task = asyncio.create_task(read_stderr())
+            assert process.stdout is not None
             try:
-                process = await asyncio.create_subprocess_exec(
-                    *(self._command + args),
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                    env=self._env(),
-                    **self._popen_kwargs(),
-                )
-            except (FileNotFoundError, OSError):
-                logger.exception("Could not start yt-dlp audio download")
-                raise AppError(
-                    "service_unavailable",
-                    "The transcription service is unavailable. Try again later.",
-                    status_code=503,
-                ) from None
+                while True:
+                    line = await process.stdout.readline()
+                    if not line:
+                        break
+                    text = line.decode("utf-8", "replace")
+                    match = _PROGRESS_RE.search(text)
+                    if not match or on_progress is None:
+                        continue
+                    try:
+                        percent = max(0, min(100, int(float(match.group(1)))))
+                    except ValueError:
+                        continue
+                    eta = None
+                    eta_match = re.search(r"ETA\s+(\d{1,2}):(\d{2})(?::(\d{2}))?", text)
+                    if eta_match:
+                        parts = [int(x) for x in eta_match.groups() if x is not None]
+                        if len(parts) == 2:
+                            eta = parts[0] * 60 + parts[1]
+                        elif len(parts) == 3:
+                            eta = parts[0] * 3600 + parts[1] * 60 + parts[2]
+                    try:
+                        on_progress(percent, eta)
+                    except Exception:
+                        logger.exception("Audio progress callback failed")
+            finally:
+                await stderr_task
+            code = await process.wait()
+            return code, b"".join(stderr_chunks).decode("utf-8", "replace")
 
-            async def consume() -> tuple[int, str]:
-                stderr_chunks: list[bytes] = []
+        try:
+            return_code, stderr_text = await asyncio.wait_for(
+                consume(),
+                timeout=timeout or self.settings.transcribe_timeout_seconds or None,
+            )
+        except asyncio.TimeoutError:
+            await self._terminate(process)
+            raise AppError(
+                "transcribe_timeout",
+                "Preparing the audio took too long. Try again in a moment.",
+                status_code=504,
+            ) from None
 
-                async def read_stderr() -> None:
-                    assert process.stderr is not None
-                    while True:
-                        chunk = await process.stderr.read(8192)
-                        if not chunk:
-                            break
-                        if sum(len(item) for item in stderr_chunks) < 64_000:
-                            stderr_chunks.append(chunk)
-
-                stderr_task = asyncio.create_task(read_stderr())
-                assert process.stdout is not None
-                try:
-                    while True:
-                        line = await process.stdout.readline()
-                        if not line:
-                            break
-                        text = line.decode("utf-8", "replace")
-                        match = _PROGRESS_RE.search(text)
-                        if not match or on_progress is None:
-                            continue
-                        try:
-                            percent = max(0, min(100, int(float(match.group(1)))))
-                        except ValueError:
-                            continue
-                        eta = None
-                        eta_match = re.search(r"ETA\s+(\d{1,2}):(\d{2})(?::(\d{2}))?", text)
-                        if eta_match:
-                            parts = [int(x) for x in eta_match.groups() if x is not None]
-                            if len(parts) == 2:
-                                eta = parts[0] * 60 + parts[1]
-                            elif len(parts) == 3:
-                                eta = parts[0] * 3600 + parts[1] * 60 + parts[2]
-                        try:
-                            on_progress(percent, eta)
-                        except Exception:
-                            logger.exception("Audio progress callback failed")
-                finally:
-                    await stderr_task
-                code = await process.wait()
-                return code, b"".join(stderr_chunks).decode("utf-8", "replace")
-
-            try:
-                return_code, stderr_text = await asyncio.wait_for(
-                    consume(),
-                    timeout=timeout or self.settings.transcribe_timeout_seconds or None,
-                )
-            except asyncio.TimeoutError:
-                await self._terminate(process)
-                raise AppError(
-                    "transcribe_timeout",
-                    "Preparing the audio took too long. Try again in a moment.",
-                    status_code=504,
-                ) from None
-
-            if return_code == 0:
-                break
-
+        if return_code != 0:
             logger.warning("yt-dlp audio download failed: %s", stderr_text[-3000:])
-            error = _classify_error(stderr_text)
-            if (
-                index == 0
-                and len(clients) > 1
-                and error.code in _YOUTUBE_RETRY_CODES
-            ):
-                last_error = error
-                for leftover in workdir.iterdir():
-                    if leftover.is_file():
-                        leftover.unlink(missing_ok=True)
-                logger.info(
-                    "YouTube fast client failed during audio download (%s); retrying with fallback clients",
-                    error.code,
-                )
-                continue
-            raise error
-        else:
-            assert last_error is not None
-            raise last_error
+            raise _classify_error(stderr_text)
 
         candidates = [
             path

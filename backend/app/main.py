@@ -146,31 +146,10 @@ async def health(request: Request) -> dict[str, Any]:
         "ffmpeg": service.ffmpeg_available,
         "deno": getattr(service, "deno_available", False),
         "node": getattr(service, "node_available", False),
-        "pot_provider": getattr(service, "pot_provider_configured", False),
-        "pot_provider_ready": getattr(service, "pot_provider_ready", None),
+        "cookies": bool(settings.cookies_file),
         "transcription": bool(transcriber and transcriber.available),
         "whisper_model": transcriber.model_name if transcriber else None,
     }
-
-
-@router.get("/health/pot")
-async def health_pot(request: Request) -> JSONResponse:
-    _, _, _, service, _ = _state(request)
-    result = await service.check_pot_provider()
-    return JSONResponse(
-        result,
-        status_code=200 if result.get("status") == "ok" else 503,
-    )
-
-
-@router.get("/health/pot/detailed")
-async def health_pot_detailed(request: Request) -> JSONResponse:
-    _, _, _, service, _ = _state(request)
-    result = await service.pot_diagnostics()
-    # 503 when the provider cannot be reached at all; otherwise 200 with
-    # observational fields so operators can see which part of the chain is slow.
-    status = 200 if result.get("provider_reachable") else 503
-    return JSONResponse(result, status_code=status)
 
 
 @router.post("/extract", response_model=MediaOut)
@@ -509,48 +488,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     logger.exception("Temporary file cleanup failed")
 
         cleaner = asyncio.create_task(clean_periodically(), name="clipwell-cleanup")
-
-        async def keep_pot_ready() -> None:
-            """Warm the PO-token provider, then keep its status fresh.
-
-            The first bgutil token is expensive (BotGuard boots lazily), so
-            paying for it at startup keeps the first visitor from hitting
-            yt-dlp's 20s provider timeout.
-            """
-
-            if not service.pot_provider_configured or not settings.pot_warmup_enabled:
-                return
-            for delay in (0, 2, 5, 10):
-                if delay:
-                    try:
-                        await asyncio.wait_for(stop.wait(), timeout=delay)
-                        return
-                    except asyncio.TimeoutError:
-                        pass
-                if await service.warm_pot_provider():
-                    logger.info("POT provider warmed up")
-                    break
-            else:
-                logger.warning(
-                    "POT provider did not warm up; the first YouTube request may be slower"
-                )
-            while not stop.is_set():
-                try:
-                    await asyncio.wait_for(stop.wait(), timeout=60)
-                except asyncio.TimeoutError:
-                    pass
-                if stop.is_set():
-                    break
-                await service.refresh_pot_ready()
-
-        pot_worker = asyncio.create_task(keep_pot_ready(), name="clipwell-pot-warmup")
         try:
             yield
         finally:
             stop.set()
             cleaner.cancel()
-            pot_worker.cancel()
-            await asyncio.gather(cleaner, pot_worker, return_exceptions=True)
+            await asyncio.gather(cleaner, return_exceptions=True)
             await jobs.shutdown()
             await transcriptions.shutdown()
             logger.info("Clipwell API stopped")
@@ -584,19 +527,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(Exception, _unexpected_error_handler)
 
     app.include_router(router)
-    # Convenience alias for infrastructure checks that do not use the /api prefix.
-    app.add_api_route(
-        "/health/pot",
-        health_pot,
-        methods=["GET"],
-        include_in_schema=False,
-    )
-    app.add_api_route(
-        "/health/pot/detailed",
-        health_pot_detailed,
-        methods=["GET"],
-        include_in_schema=False,
-    )
 
     @app.get("/")
     async def root() -> dict[str, Any]:

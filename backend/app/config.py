@@ -36,10 +36,11 @@ class Settings(BaseSettings):
     ytdlp_path: str | None = None
     ffmpeg_location: str | None = None
     temp_dir: str | None = None
-    pot_provider_url: str | None = "http://127.0.0.1:4416"
+    cookies_file: str | None = None
+    pot_provider_url: str | None = None
     # Generate one token at startup so the first visitor does not wait for
     # BotGuard to boot inside the provider.
-    pot_warmup_enabled: bool = True
+    pot_warmup_enabled: bool = False
     # Player clients in priority order. Empty means "use yt-dlp's own default
     # order", which is both faster and more complete than forcing a single
     # client: some videos return no playable formats for web_safari and have to
