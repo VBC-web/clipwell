@@ -160,35 +160,6 @@ class Extraction:
     info_json: str | None = None
 
 
-_DOWNLOAD_INFO_KEYS = (
-    "_type",
-    "id",
-    "title",
-    "webpage_url",
-    "original_url",
-    "extractor",
-    "extractor_key",
-    "duration",
-    "url",
-    "ext",
-)
-
-
-def _slim_download_info(info: dict[str, Any]) -> dict[str, Any]:
-    """Keep only the fields yt-dlp needs to download from cached info.
-
-    The full dump can exceed half a megabyte (comments, thumbnails, subtitle
-    manifests). Formats and the basic identity fields are enough for
-    `--load-info-json`, which skips a second extraction on download.
-    """
-
-    slim = {key: info[key] for key in _DOWNLOAD_INFO_KEYS if key in info}
-    formats = info.get("formats")
-    if isinstance(formats, list):
-        slim["formats"] = formats
-    return slim
-
-
 def _as_int(value: Any) -> int | None:
     try:
         number = int(float(value))
@@ -388,7 +359,7 @@ def _resolve_deno() -> str | None:
 
 
 def _resolve_node() -> str | None:
-    """Locate the Node.js executable (fallback JS runtime, also powers bgutil)."""
+    """Locate the Node.js executable (fallback JS runtime for yt-dlp EJS)."""
     env = os.environ.get("NODE_PATH")
     if env and Path(env).is_file():
         return str(Path(env).resolve())

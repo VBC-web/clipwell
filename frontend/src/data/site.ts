@@ -42,7 +42,7 @@ export const HOME_FAQS = [
   {
     question: 'Can I download private videos or content that requires a login?',
     answer:
-      'No. Clipwell only handles public links. It does not accept cookies, passwords, private posts, age-restricted content or anything behind a platform login. It also does not bypass DRM or other access controls.',
+      'No. Clipwell only handles public links. It does not ask you for cookies, passwords, private posts, age-restricted content or anything behind a platform login. It also does not bypass DRM or other access controls. The server operator may optionally configure a cookies file for the server itself, but that is not something you provide or control.',
   },
   {
     question: 'Does Clipwell store the videos I download?',

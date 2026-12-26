@@ -1,6 +1,6 @@
 # Clipwell
 
-> Clipwell is a privacy-minded public video downloader for social media platforms. Paste a public video link, choose an available format, and download. No account, no cookies, no DRM bypasses.
+> Clipwell is a privacy-minded public video downloader for social media platforms. Paste a public video link, choose an available format, and download. No account, no cookies from you, no DRM bypasses.
 
 Clipwell works with public links only and supports Instagram, Facebook, YouTube, TikTok, Twitch, X (Twitter), and Kick.
 

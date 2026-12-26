@@ -38,7 +38,7 @@ const features = [
   {
     icon: 'shield' as const,
     title: 'Public media only',
-    body: 'No credentials, cookies, private posts, age-gated content or DRM circumvention. If a platform requires a sign-in, Clipwell stops rather than pretending to work.',
+    body: 'No credentials, cookies from you, private posts, age-gated content or DRM circumvention. If a platform requires a sign-in, Clipwell stops rather than pretending to work.',
   },
   {
     icon: 'alert' as const,
@@ -311,8 +311,10 @@ const pageJsonLd = [
           <p class="text-sm leading-relaxed text-soft">
             Clipwell reads public pages and downloads the media those pages expose. It does not
             accept your cookies, guess private endpoints, record live streams, strip watermarks or
-            break encryption. That makes the boundary simple: if you cannot open the post in a
-            private browser window, the downloader cannot process it either.
+            break encryption. A self-hosted operator may optionally configure a server-side cookies
+            file for YouTube, but that is not something you provide. That makes the boundary simple:
+            if you cannot open the post in a private browser window, the downloader cannot process
+            it either.
           </p>
           <div class="mt-5 flex flex-wrap gap-2">
             <a href="/copyright-policy/" class="tag tag-success no-underline">Respect creators</a>

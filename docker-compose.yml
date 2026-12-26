@@ -7,8 +7,7 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-production}
       ENABLE_DOCS: ${ENABLE_DOCS:-false}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
-      POT_PROVIDER_URL: ${POT_PROVIDER_URL:-http://pot-provider:4416}
-      POT_PROVIDER_AUTOSTART: "0"
+      COOKIES_FILE: ${COOKIES_FILE:-}
       YOUTUBE_PLAYER_CLIENT: ${YOUTUBE_PLAYER_CLIENT:-}
       TEMP_DIR: /tmp/clipwell-api
       MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-500}
@@ -19,9 +18,6 @@ services:
       DOWNLOAD_TTL_SECONDS: ${DOWNLOAD_TTL_SECONDS:-900}
     volumes:
       - clipwell-temp:/tmp/clipwell-api
-    depends_on:
-      pot-provider:
-        condition: service_healthy
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -32,27 +28,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
-
-  # Standalone bgutil PO-token provider. The backend passes its URL to yt-dlp
-  # and the provider caches tokens/visitor data for 5 minutes.
-  pot-provider:
-    build:
-      context: ./backend/vendor/bgutil
-    restart: unless-stopped
-    environment:
-      TOKEN_TTL_MINUTES: "5"
-    expose:
-      - "4416"
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4416/ping').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
 
   frontend:
     build:

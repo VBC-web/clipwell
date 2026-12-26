@@ -10,7 +10,7 @@ export const youtube: PlatformContent = {
   headlineAccent: 'Keep the video.',
   intro: [
     'YouTube is unusually generous with resolution options and unusually strict about how those streams are served. Clipwell reads the public manifest for one video and turns it into a clear list: 360p, 720p, 1080p, 1440p, 4K or whatever else is genuinely present, plus audio-only and caption options when they exist.',
-    'It does not use cookies, browser sessions or private APIs. That keeps the tool on the right side of access controls, but it also means a video that triggers YouTube’s bot verification may be unavailable for a while. When that happens, you will see a direct explanation instead of a broken download.',
+    'It does not ask you for cookies, browser sessions or private APIs. That keeps the tool on the right side of access controls, but it also means a video that triggers YouTube’s bot verification may be unavailable for a while. When that happens, you will see a direct explanation instead of a broken download. The server operator can optionally configure a cookies file if YouTube blocks the server’s own IP — you never provide cookies yourself.',
   ],
   glance: [
     'Public videos, Shorts and ended live replays',
@@ -53,7 +53,7 @@ export const youtube: PlatformContent = {
     {
       problem: 'YouTube asks the server to confirm it is not a bot',
       solution:
-        'This is a YouTube-side challenge, usually temporary and more common from data-centre IP addresses. Clipwell does not use cookies to get around it. Wait and retry, try another public video, or use a deployment with a different egress network.',
+        'This is a YouTube-side challenge, usually temporary and more common from data-centre IP addresses. Clipwell does not ask you for cookies or login sessions. If you run your own deployment, the operator can set a server-side cookies file or proxy to help; otherwise wait and retry, try another public video, or use a deployment with a different egress network.',
     },
     {
       problem: 'A high resolution is missing from the list',
@@ -115,7 +115,7 @@ export const youtube: PlatformContent = {
       {
         heading: 'The bot check is an access control, not a bug to evade',
         body: [
-          'YouTube sometimes presents a “confirm you’re not a bot” challenge to anonymous requests from cloud networks. The correct response is to report the condition, not to attach a user’s cookies or rotate through credentials. Clipwell does neither. If you see this message, the video may work later or from a different network.',
+          'YouTube sometimes presents a “confirm you’re not a bot” challenge to anonymous requests from cloud networks. Clipwell does not attach a user’s cookies or rotate through credentials, and it does not ask you to provide any. If you see this message, the video may work later or from a different network. Operators of a self-hosted deployment can optionally configure a server-side cookies file.',
           'The same principle applies to private, age-restricted and members-only videos. Clipwell supports public media. It is not a login proxy, a DRM tool or a way to recover content you cannot otherwise access.',
         ],
       },

@@ -67,7 +67,7 @@ export const TOOLS: Record<string, ToolContent> = {
       'Public YouTube videos, Shorts and finished live replays',
       'Original audio in its native format',
       'MP3 conversion at 192 kbps when server-side conversion is available',
-      'No account, cookies or browser extension',
+      'No account, cookies or browser extension needed from you',
       'Audio-only download without saving the video',
     ],
     steps: [
@@ -149,7 +149,7 @@ export const TOOLS: Record<string, ToolContent> = {
       {
         question: 'Can I download audio from private or age-restricted videos?',
         answer:
-          'No. Private, members-only, age-restricted and login-gated videos are outside what Clipwell can access. It does not accept Google credentials or cookies and does not attempt to bypass restrictions.',
+          'No. Private, members-only, age-restricted and login-gated videos are outside what Clipwell can access. Clipwell does not ask you for Google credentials or cookies and does not attempt to bypass restrictions. A self-hosted operator may optionally configure a server-side cookies file, but that is not something you provide.',
       },
       {
         question: 'Is downloading YouTube audio legal?',
@@ -295,7 +295,7 @@ export const TOOLS: Record<string, ToolContent> = {
       'Public YouTube Shorts links',
       'MP4 downloads in the resolutions YouTube provides',
       'Audio and caption options when the Short exposes them',
-      'No account, browser extension or cookies',
+      'No account, browser extension or cookies needed from you',
       'Links from other platforms are redirected to the right tool',
     ],
     steps: [
@@ -327,7 +327,7 @@ export const TOOLS: Record<string, ToolContent> = {
       },
       {
         title: 'No extension needed',
-        body: 'Everything happens on this page with a public link. No Google sign-in, cookies or third-party extension required.',
+        body: 'Everything happens on this page with a public link. No Google sign-in, cookies or third-party extension is needed from you.',
       },
     ],
     article: {
@@ -382,7 +382,7 @@ export const TOOLS: Record<string, ToolContent> = {
       {
         question: 'Are private or members-only Shorts supported?',
         answer:
-          'No. Private, members-only, age-restricted and login-gated content is outside the public scope of the tool. Clipwell does not accept Google credentials or cookies.',
+          'No. Private, members-only, age-restricted and login-gated content is outside the public scope of the tool. Clipwell does not ask you for Google credentials or cookies. A self-hosted operator may optionally configure a server-side cookies file, but that is not something you provide.',
       },
     ],
     related: ['youtube-to-mp3', 'youtube-transcript-generator', 'tiktok-to-mp3'],
@@ -581,7 +581,7 @@ export const TOOLS: Record<string, ToolContent> = {
           heading: 'Privacy and retention',
           body: [
             'Clipwell does not build a transcript library. Transcripts are held temporarily and expire automatically, and the extracted audio is not kept after the job finishes.',
-            'No Google sign-in is involved and no YouTube cookies are used. The page only reads public video metadata and captions.',
+            'No Google sign-in is involved and no YouTube cookies are asked from you. The page only reads public video metadata and captions. A self-hosted operator may optionally configure a server-side cookies file, but that is not something you provide.',
           ],
         },
       ],

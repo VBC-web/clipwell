@@ -266,48 +266,29 @@ No real network extraction is required for the suite. When testing manually agai
 
 To expose the API on a different origin instead of same-origin proxying, set `PUBLIC_API_BASE_URL` and `ALLOWED_ORIGINS` appropriately, then rebuild the frontend image.
 
-### YouTube PO tokens
+### YouTube
 
-The backend uses the [bgutil PO-token provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider) to obtain a proof-of-origin token and VisitorData without cookies or accounts. There are two supported ways to run it:
+The backend calls yt-dlp directly — no PO-token provider, no separate Node process, no cookies or accounts by default. Public YouTube links (long videos, Shorts, playlists, channels) resolve and download in a single invocation, mirroring the ig-bulk-downloader approach.
 
-- **Docker Compose:** the `pot-provider` service in `docker-compose.yml` runs the provider in its own container with `restart: unless-stopped` and a healthcheck. The backend talks to it at `http://pot-provider:4416`.
-- **Single container or local dev:** the backend image bundles the provider and `entrypoint.sh` starts it on `127.0.0.1:4416` before Uvicorn. For a non-Docker local run, start it yourself:
+If YouTube serves a bot check to this host's IP while the same link works from your own machine, two knobs can help:
 
-```bash
-# From the repository root, with Node.js 22 installed
-cd backend/vendor/bgutil
-npm ci --omit=dev
-TOKEN_TTL_MINUTES=5 node build/main.js --host 127.0.0.1 --port 4416
-```
-
-On Windows PowerShell, prefix the environment variable instead:
-
-```powershell
-cd backend\vendor\bgutil
-npm ci --omit=dev
-$env:TOKEN_TTL_MINUTES="5"; node build/main.js --host 127.0.0.1 --port 4416
-```
-
-Tokens and VisitorData are cached by the provider for five minutes, so ordinary browsing does not mint a new token for every request. A proof-of-origin token makes datacenter traffic look more like a real browser session, but it does not bypass IP-based login walls. Clipwell does not attach cookies, accounts or sessions; if YouTube still returns a bot check after the token provider is healthy, the link cannot be read from this server.
-
-The first token is expensive because the provider boots BotGuard lazily. On startup the backend therefore requests one throwaway token (`POT_WARMUP_ENABLED`, default `true`) and keeps retrying for a few seconds, so the first visitor does not pay that cost — or hit yt-dlp's 20-second provider timeout. It also points yt-dlp's bundled *script* token providers at a path that cannot exist: only the HTTP provider is supported, and disabling the script variants stops yt-dlp from spawning Deno to version-check them on every cold request.
+1. **`COOKIES_FILE`** — point to a Netscape `cookies.txt` exported from a browser where you're signed in to YouTube. This is the most reliable way past bot checks.
+2. **`PROXY_URL`** — route through an egress proxy with a clean IP. Applies to every platform, so re-check the others after changing it.
 
 Relevant settings:
 
 ```dotenv
-POT_PROVIDER_URL=http://127.0.0.1:4416
-POT_WARMUP_ENABLED=true
-# Leave empty to use yt-dlp's own client order. Setting a single client such as
-# web_safari can fail on videos that only expose formats to other clients.
+# Optional: Netscape cookies.txt from a signed-in browser, for YouTube bot checks.
+COOKIES_FILE=
+# Leave empty to use yt-dlp's own client order (fastest, most formats).
 YOUTUBE_PLAYER_CLIENT=
-TOKEN_TTL_MINUTES=5
 ```
 
-The empty `YOUTUBE_PLAYER_CLIENT` default lets yt-dlp choose its own client order, which returns the full format list in one request. Pinning a single client (for example `web_safari`) can make some videos fail with no playable formats and forces an expensive second fetch. If extraction or a download still returns no playable formats, the backend retries once with `mweb,tv,web_safari` automatically, so normal links stay fast. Check `/api/health` for `pot_provider`, `pot_provider_ready`, `node`, `deno` and `transcription` flags, and `/health/pot` (or `/api/health/pot`) for the provider liveness check.
+The empty `YOUTUBE_PLAYER_CLIENT` default lets yt-dlp choose its own client order, which returns the full format list in one request without a bot check. Pinning a single client (for example `web_safari`) can make some videos fail with no playable formats. Check `/api/health` for `cookies`, `deno`, `node`, `ffmpeg`, `transcription` and `ytdlp` flags.
 
 ### Download speed
 
-Downloads fetch segmented streams in parallel and reuse the extraction result instead of fetching metadata twice:
+Downloads fetch segmented streams in parallel:
 
 ```dotenv
 DOWNLOAD_FRAGMENTS=16
@@ -315,7 +296,7 @@ HTTP_CHUNK_SIZE=10M
 DOWNLOAD_BUFFER_SIZE=1M
 ```
 
-`DOWNLOAD_FRAGMENTS=16` is a safe default. Raising it further can trigger platform throttling; lowering it helps on very small containers or unreliable networks. The backend writes the extracted format information to the job's private temp directory and passes it to yt-dlp with `--load-info-json`, so clicking download starts transferring bytes immediately.
+`DOWNLOAD_FRAGMENTS=16` is a safe default. Raising it further can trigger platform throttling; lowering it helps on very small containers or unreliable networks. Extraction and download happen in a single yt-dlp invocation, so clicking download starts transferring bytes immediately without a second metadata fetch.
 
 ### Transcription
 
@@ -412,7 +393,7 @@ The current legal pages are written as a serious starting point, not as jurisdic
 
 ## Known limitations
 
-- Platform bot checks, geo-blocks, login walls and breakage are outside the application's control. Clear errors are returned; no bypass is attempted. A deploy host's IP is the usual cause: if a link works from your own machine but returns `platform_blocked` from the server, set `YOUTUBE_PLAYER_CLIENT=web` first (the client PO tokens are minted for) and then `PROXY_URL` to an egress proxy with a clean IP. See the comments in `render.yaml`.
+- Platform bot checks, geo-blocks, login walls and breakage are outside the application's control. Clear errors are returned; no bypass is attempted. A deploy host's IP is the usual cause: if a link works from your own machine but returns `platform_blocked` from the server, set `COOKIES_FILE` to a Netscape `cookies.txt` exported from a signed-in browser, or set `PROXY_URL` to an egress proxy with a clean IP. See the comments in `render.yaml`.
 - Some platforms refuse plain HTTP clients outright. TikTok's extractor asks yt-dlp to impersonate a browser on every request, which requires the `curl-cffi` library; without it TikTok answers with an empty page and the link is reported as unavailable. `curl-cffi` is pinned in `backend/requirements.txt` — removing it breaks TikTok on every host, not just on a deploy host. If TikTok still fails after that, the remaining cause is the server's IP reputation and the answer is `PROXY_URL`.
 - Live streams are rejected because the service saves completed files, not live broadcasts. Replays and VODs are supported.
 - Some platforms expose no separate audio stream, so audio-only options are absent by design.

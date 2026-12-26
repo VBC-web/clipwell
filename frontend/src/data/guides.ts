@@ -37,7 +37,7 @@ export const GUIDES: Record<string, GuideContent> = {
       'Works in Safari or Chrome on iOS — no app install needed',
       'Downloads land in the Files app, under Downloads',
       'Public videos, Shorts and finished live replays only',
-      'No Google sign-in, cookies or browser extension',
+      'No Google sign-in, cookies or browser extension needed from you',
       'One public video link at a time',
     ],
     steps: [
@@ -80,7 +80,7 @@ export const GUIDES: Record<string, GuideContent> = {
       {
         heading: 'What does not work on iPhone, and why',
         body: [
-          'Private, members-only, age-restricted and still-live videos are not supported, because Clipwell does not sign in or accept cookies. Playlists and channels are not batch-downloaded either; open the single video you need.',
+          'Private, members-only, age-restricted and still-live videos are not supported, because Clipwell does not sign in or ask you for cookies. Playlists and channels are not batch-downloaded either; open the single video you need.',
           'Downloading a video does not give you the right to republish it. Save your own videos or clips you have permission to use, and follow YouTube’s terms.',
         ],
       },
@@ -114,7 +114,7 @@ export const GUIDES: Record<string, GuideContent> = {
       {
         question: 'Can I download private or age-restricted YouTube videos on iPhone?',
         answer:
-          'No. Clipwell works only with public links and does not accept Google credentials, cookies or login sessions.',
+          'No. Clipwell works only with public links and does not ask you for Google credentials, cookies or login sessions.',
       },
     ],
     related: ['youtube-shorts-downloader', 'youtube-to-mp3', 'youtube-transcript-generator'],
