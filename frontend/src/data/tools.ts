@@ -44,6 +44,7 @@ export interface ToolContent {
   faqs: ToolFaq[];
   related: string[];
   cardNote: string;
+  dateModified?: string;
 }
 
 export const TOOLS: Record<string, ToolContent> = {
@@ -736,7 +737,12 @@ export const TOOLS: Record<string, ToolContent> = {
           'Published creator captions are usually the most accurate. Whisper is strong on clear speech but can get names, numbers, accents and overlapping speakers wrong. Review anything you plan to quote or publish.',
       },
     ],
-    related: ['youtube-transcript-generator', 'instagram-transcript-generator', 'tiktok-transcript-generator'],
+    related: [
+      'youtube-transcript-generator',
+      'instagram-transcript-generator',
+      'tiktok-transcript-generator',
+      'twitter-transcript-generator',
+    ],
     cardNote: 'Convert a public video link into a timestamped text transcript.',
   },
 
@@ -1558,6 +1564,142 @@ export const TOOLS: Record<string, ToolContent> = {
     ],
     related: ['video-to-text', 'twitch-transcript-generator', 'tiktok-transcript-generator'],
     cardNote: 'Transcribe a public Kick VOD or clip with Whisper and timestamps.',
+  },
+
+  'twitter-transcript-generator': {
+    slug: 'twitter-transcript-generator',
+    name: 'X (Twitter) Transcript Generator',
+    platform: 'twitter',
+    mode: 'transcribe',
+    metaTitle: 'X (Twitter) Transcript Generator - Video to Text | Clipwell',
+    metaDescription:
+      'Turn a public X (Twitter) video post into a timestamped transcript. Load captions when exposed or transcribe the audio with Whisper. Export SRT, VTT or TXT. No login.',
+    eyebrow: 'X (Twitter) transcript generator',
+    label: 'X transcript generator',
+    headline: 'Turn a public X video post',
+    headlineAccent: 'into timestamped text.',
+    intro: [
+      'Paste a public X (Twitter) post that contains native video and Clipwell reads the post, then helps you turn it into text with timestamps. If the public post exposes a timed caption track, you can load it directly; if it does not, Whisper transcribes the audio on the server.',
+      'This is a text-first page: no video file is prepared and no X login, cookies or paid transcription API are involved. The post text is shown separately from the transcript, so the author\'s written words and the spoken audio are not mixed together.',
+    ],
+    glance: [
+      'Public X posts with native video, on x.com or twitter.com',
+      'Platform captions loaded when the post exposes a timed track',
+      'Whisper transcription for posts without caption tracks',
+      'Timestamped segments with SRT, VTT and TXT export',
+      'No X login, cookies or paid transcription service',
+    ],
+    steps: [
+      {
+        title: 'Copy the direct post URL',
+        body: 'Open the public post, tap Share or the post menu, then choose Copy link. A direct status URL contains /status/ and a numeric ID. Expand a t.co short link in a browser first; profile pages, search results and Spaces links are not single video posts.',
+      },
+      {
+        title: 'Paste it above and press Transcribe',
+        body: 'Clipwell checks that the host is x.com or twitter.com and that the path identifies a status, then reads the public post. No video file is prepared on this page; the transcript panel opens alongside the post details.',
+      },
+      {
+        title: 'Load captions or run Whisper',
+        body: 'If a timed track is listed under Platform captions, choose it and click Load timed captions. If none is listed, click Transcribe with AI. Clipwell fetches only the audio needed for Whisper and builds timestamped segments on its own server.',
+      },
+      {
+        title: 'Copy the text or export a file',
+        body: 'Read the timestamped segments, copy plain text for notes or summaries, or download SRT, VTT or TXT for an editor or subtitle workflow. Transcripts are temporary, so save the export if you need to keep it.',
+      },
+    ],
+    features: [
+      {
+        title: 'Public X video posts only',
+        body: 'Direct status links on x.com and twitter.com work. Protected accounts, subscriber-only posts, Spaces, live broadcasts and t.co redirects are outside the public-only scope.',
+      },
+      {
+        title: 'Captions when X exposes them',
+        body: 'If the public post lists a timed caption track, it appears under Platform captions with its language and source label, ready to load with its original timings.',
+      },
+      {
+        title: 'Whisper when captions are missing',
+        body: 'Many X posts expose no timed subtitle track. Transcribe with AI fetches only the audio and runs Whisper locally on the server, with no paid API or account.',
+      },
+      {
+        title: 'Post text stays separate',
+        body: 'The written post is shown as its own description with a copy action. It is useful context, but it is not merged into the transcript of what is actually said.',
+      },
+    ],
+    article: {
+      title: 'X transcripts: post text, timed captions and Whisper',
+      intro:
+        'A video post on X can contain a written caption, timed subtitles or neither. Knowing which piece of text you need makes the result far more useful.',
+      sections: [
+        {
+          heading: 'The post text is not a transcript',
+          body: [
+            'An X post can carry a long written caption, hashtags, mentions, links and a video. That text is useful context, but it is not what the speaker says in the clip. Clipwell shows the post text in its own description block with a copy action and keeps the transcript panel separate. If you only need the written post, you can copy it without running transcription; if you need the spoken words, use the transcript panel.',
+            'Keeping the two apart matters for quotes and accessibility. A creator may write a short summary while the video contains a fuller explanation, or the post may be in a different language from the speech. Treat the description as the author\'s framing and the transcript as a machine-checked draft of the audio.',
+          ],
+        },
+        {
+          heading: 'When an X post exposes timed captions',
+          body: [
+            'Some X video posts include subtitle tracks; many do not. When a public post exposes a track that Clipwell can read, it appears under Platform captions with its language and a creator-provided or auto-generated label. Choose the track and click Load timed captions to see its original segment timing. Captions load immediately because they do not require speech recognition.',
+            'If no caption track is listed, that means none was returned for the post, not that the video has no speech. Protected accounts, subscriber-only posts, Spaces and live broadcasts are not readable without a session, and Clipwell does not sign in or accept cookies to reach them.',
+          ],
+        },
+        {
+          heading: 'How Whisper transcribes the audio',
+          body: [
+            'When no caption track is available, or when you want a transcript of the actual audio, click Transcribe with AI. Clipwell fetches only the audio needed for the job and runs Whisper on its own server. Each segment is returned with a start and end time, so you can match a line back to the exact moment in the video. No paid transcription API is involved.',
+            'Accuracy depends on the recording. Clear speech from one speaker transcribes well. Music, crowd noise, overlapping voices, strong accents, game audio and very short clips are harder, and names, handles, numbers and slang are often misheard. A post whose audio is only music may produce no speech at all; in that case the panel reports that no recognisable speech was found instead of inventing lines.',
+          ],
+        },
+        {
+          heading: 'Multiple videos, long posts and temporary text',
+          body: [
+            'Most X videos are short, so Whisper usually finishes quickly. Longer videos take longer, and the server runs one transcription at a time to keep the queue responsive. Keep the tab open to follow the stage and progress; if the service is busy, a clear message explains the queue instead of a silent spinner.',
+            'Some posts attach more than one video. Clipwell works on the first media entry the public post exposes, so check the thumbnail and title before you transcribe. It does not build a multi-file archive from a thread or a multi-video post. Transcripts are temporary and expire automatically, so copy the text or export SRT, VTT or TXT if you need to keep it. Only transcribe media you own or have permission to use.',
+          ],
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How do I get a transcript from an X (Twitter) video?',
+        answer:
+          'Copy the public post link, paste it above and press Transcribe. Clipwell reads the post and opens the transcript panel. Load a timed caption track if one is listed, or click Transcribe with AI to run Whisper on the audio. The result appears with timestamps ready to copy or export.',
+      },
+      {
+        question: 'Does Clipwell work with both x.com and twitter.com links?',
+        answer:
+          'Yes. Both domains are accepted, including the usual username/status and i/status URL shapes. A t.co short link is rejected because it can redirect anywhere; open it once in a browser and paste the final status URL instead.',
+      },
+      {
+        question: 'Can I transcribe a protected or subscriber-only X post?',
+        answer:
+          'No. Protected accounts and subscriber-only posts require a signed-in session. Clipwell works only with public posts and does not ask for X credentials, cookies or login access.',
+      },
+      {
+        question: 'What if the X video has no captions?',
+        answer:
+          'Use Transcribe with AI. Whisper recognises speech from the audio even when the post exposes no timed caption track. Music-heavy or silent videos may return no speech or inaccurate text, and the panel says so rather than inventing a transcript.',
+      },
+      {
+        question: 'Is the written X post included in the transcript?',
+        answer:
+          'No. The post text is shown separately as a description you can copy, while the transcript contains only the timed spoken words from the caption track or Whisper. That keeps the author\'s written caption distinct from the audio.',
+      },
+      {
+        question: 'Can I export an X transcript as SRT or VTT?',
+        answer:
+          'Yes. Once a transcript is ready, copy the plain text or download it as SRT, VTT or TXT. SRT and VTT keep the timestamps for editors and subtitle tools, while TXT gives you clean text for notes.',
+      },
+      {
+        question: 'Can I transcribe Spaces, live video or a post with several videos?',
+        answer:
+          'Spaces and live broadcasts are not supported because they are not finished public video posts. If a public post contains several videos, Clipwell processes the first media entry the post exposes; check the thumbnail and title before transcribing.',
+      },
+    ],
+    related: ['video-to-text', 'instagram-transcript-generator', 'youtube-transcript-generator'],
+    cardNote: 'Transcribe a public X post with captions when exposed or Whisper.',
+    dateModified: '2026-12-30',
   },
 };
 

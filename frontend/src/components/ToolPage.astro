@@ -32,7 +32,7 @@ const pageJsonLd = [
     name: tool.metaTitle,
     description: tool.metaDescription,
     path,
-    dateModified: '2026-12-24',
+    dateModified: tool.dateModified ?? '2026-12-24',
   }),
   webApplicationJsonLd({
     name: `${tool.eyebrow} - Clipwell`,
