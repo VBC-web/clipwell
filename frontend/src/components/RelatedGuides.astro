@@ -1,0 +1,63 @@
+---
+import Icon from './Icon.astro';
+import { GUIDES, type GuideContent } from '../data/guides';
+
+interface Props {
+  slugs?: readonly string[];
+  guides?: readonly GuideContent[];
+  title?: string;
+  description?: string;
+}
+
+const {
+  slugs,
+  guides,
+  title = 'Step-by-step guides',
+  description = 'Practical walkthroughs for saving media, copying text and handling the limits of public links.',
+} = Astro.props;
+
+const resolved: readonly GuideContent[] =
+  guides ??
+  (slugs
+    ? slugs
+        .map((slug) => GUIDES[slug])
+        .filter((guide): guide is GuideContent => Boolean(guide))
+    : []);
+---
+
+{resolved.length > 0 && (
+  <section class="section-rule" aria-labelledby="related-guides-heading">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="eyebrow">More guides</p>
+        <h2 id="related-guides-heading" class="display-section mt-3 !text-[clamp(1.9rem,3vw,2.7rem)]">
+          {title}
+        </h2>
+      </div>
+      <div class="max-w-sm">
+        <p class="text-sm leading-relaxed text-muted">{description}</p>
+        <a
+          href="/tools/"
+          class="mt-2 inline-flex items-center gap-1.5 text-sm font-[650] text-accent-ink no-underline hover:underline"
+        >
+          See all tools and guides
+          <Icon name="arrow" class="h-3.5 w-3.5" />
+        </a>
+      </div>
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {resolved.map((guide) => (
+        <a
+          href={`/${guide.slug}/`}
+          class="group flex flex-col rounded-md border border-line bg-surface p-5 no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-surface-raised hover:shadow-card"
+        >
+          <p class="text-[0.62rem] font-[650] uppercase tracking-[0.1em] text-accent-ink">
+            {guide.eyebrow}
+          </p>
+          <h3 class="mt-2.5 text-[1.05rem] font-[650] leading-tight">{guide.breadcrumbLabel}</h3>
+          <p class="mt-2 text-sm leading-relaxed text-soft">{guide.metaDescription}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+)}

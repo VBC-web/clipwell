@@ -3,8 +3,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Breadcrumbs from './Breadcrumbs.astro';
 import FaqSection from './FaqSection.astro';
 import Icon from './Icon.astro';
+import RelatedGuides from './RelatedGuides.astro';
 import RelatedTools from './RelatedTools.astro';
-import { GUIDES, type GuideContent } from '../data/guides';
+import type { GuideContent } from '../data/guides';
 import {
   breadcrumbJsonLd,
   faqJsonLd,
@@ -18,9 +19,6 @@ interface Props {
 
 const { guide } = Astro.props;
 const path = `/${guide.slug}/`;
-const relatedGuides = (guide.relatedGuides ?? [])
-  .map((slug) => GUIDES[slug])
-  .filter((item): item is GuideContent => Boolean(item));
 const breadcrumbs = [
   { label: 'Home', href: '/' },
   { label: 'Tools', href: '/tools/' },
@@ -171,39 +169,9 @@ const pageJsonLd = [
     </div>
   )}
 
-  {relatedGuides.length > 0 && (
+  {guide.relatedGuides && guide.relatedGuides.length > 0 && (
     <div class="container-page mt-16 md:mt-20">
-      <section class="section-rule" aria-labelledby="related-guides-heading">
-        <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p class="eyebrow">More guides</p>
-            <h2 id="related-guides-heading" class="display-section mt-3 !text-[clamp(1.9rem,3vw,2.7rem)]">
-              Keep going
-            </h2>
-          </div>
-          <a
-            href="/tools/"
-            class="inline-flex items-center gap-1.5 text-sm font-[650] text-accent-ink no-underline hover:underline"
-          >
-            See all tools and guides
-            <Icon name="arrow" class="h-3.5 w-3.5" />
-          </a>
-        </div>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {relatedGuides.map((item) => (
-            <a
-              href={`/${item.slug}/`}
-              class="group flex flex-col rounded-md border border-line bg-surface p-5 no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-surface-raised hover:shadow-card"
-            >
-              <p class="text-[0.62rem] font-[650] uppercase tracking-[0.1em] text-accent-ink">
-                {item.eyebrow}
-              </p>
-              <h3 class="mt-2.5 text-[1.05rem] font-[650] leading-tight">{item.breadcrumbLabel}</h3>
-              <p class="mt-2 text-sm leading-relaxed text-soft">{item.metaDescription}</p>
-            </a>
-          ))}
-        </div>
-      </section>
+      <RelatedGuides slugs={guide.relatedGuides} title="Keep going" />
     </div>
   )}
 

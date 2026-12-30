@@ -73,12 +73,7 @@ export function organizationJsonLd() {
     url: SITE_URL,
     logo: `${SITE_URL}/og/clipwell-og.png`,
     email: 'support@clipwell.net',
-    sameAs: [
-      'https://github.com/VBC-web/clipwell',
-      'https://twitter.com/clipwell',
-      'https://www.instagram.com/clipwell',
-      'https://www.facebook.com/clipwell',
-    ],
+    sameAs: ['https://github.com/VBC-web/clipwell'],
     description:
       'Download public videos, audio and captions from seven major platforms with a clean, privacy-minded downloader.',
     founder: {

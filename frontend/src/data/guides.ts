@@ -1,3 +1,4 @@
+import type { PlatformKey } from '../lib/platforms';
 import type { ToolFaq, ToolSection, ToolStep } from './tools';
 
 export interface GuideContent {
@@ -14,6 +15,7 @@ export interface GuideContent {
   sections: ToolSection[];
   faqs: ToolFaq[];
   related: string[];
+  platforms?: PlatformKey[];
   relatedGuides?: string[];
   primaryCta: { label: string; href: string };
   secondaryCta: { label: string; href: string };
@@ -119,6 +121,7 @@ export const GUIDES: Record<string, GuideContent> = {
       },
     ],
     related: ['youtube-shorts-downloader', 'youtube-to-mp3', 'youtube-transcript-generator'],
+    platforms: ['youtube'],
     relatedGuides: ['how-to-transcribe-a-video-link', 'how-to-download-twitter-videos-on-iphone'],
     primaryCta: { label: 'Open the YouTube downloader', href: '/youtube-video-downloader/' },
     secondaryCta: { label: 'YouTube Shorts downloader', href: '/youtube-shorts-downloader/' },
@@ -223,6 +226,7 @@ export const GUIDES: Record<string, GuideContent> = {
       },
     ],
     related: ['instagram-reels-downloader', 'instagram-audio-downloader', 'instagram-transcript-generator'],
+    platforms: ['instagram'],
     relatedGuides: ['how-to-copy-instagram-captions', 'how-to-transcribe-a-video-link'],
     primaryCta: { label: 'Open the Instagram Reels downloader', href: '/instagram-reels-downloader/' },
     secondaryCta: { label: 'Instagram downloader', href: '/instagram-video-downloader/' },
@@ -339,6 +343,7 @@ export const GUIDES: Record<string, GuideContent> = {
       },
     ],
     related: ['twitch-transcript-generator', 'video-to-text', 'kick-transcript-generator'],
+    platforms: ['twitch'],
     relatedGuides: ['how-to-download-kick-vods', 'how-to-transcribe-a-video-link'],
     primaryCta: { label: 'Open the Twitch downloader', href: '/twitch-video-downloader/' },
     secondaryCta: { label: 'Twitch transcript generator', href: '/twitch-transcript-generator/' },
@@ -455,6 +460,7 @@ export const GUIDES: Record<string, GuideContent> = {
       },
     ],
     related: ['kick-transcript-generator', 'twitch-transcript-generator', 'video-to-text'],
+    platforms: ['kick'],
     relatedGuides: ['how-to-download-twitch-vods', 'how-to-transcribe-a-video-link'],
     primaryCta: { label: 'Open the Kick downloader', href: '/kick-video-downloader/' },
     secondaryCta: { label: 'Kick transcript generator', href: '/kick-transcript-generator/' },
@@ -571,6 +577,7 @@ export const GUIDES: Record<string, GuideContent> = {
       },
     ],
     related: ['twitter-transcript-generator', 'youtube-shorts-downloader', 'instagram-reels-downloader'],
+    platforms: ['twitter'],
     relatedGuides: ['how-to-download-youtube-videos-on-iphone', 'how-to-transcribe-a-video-link'],
     primaryCta: { label: 'Open the X (Twitter) downloader', href: '/twitter-video-downloader/' },
     secondaryCta: { label: 'X transcript generator', href: '/twitter-transcript-generator/' },
@@ -687,6 +694,7 @@ export const GUIDES: Record<string, GuideContent> = {
       },
     ],
     related: ['video-to-text', 'youtube-transcript-generator', 'twitter-transcript-generator'],
+    platforms: ['youtube', 'instagram', 'facebook', 'tiktok', 'twitch', 'kick', 'twitter'],
     relatedGuides: ['how-to-copy-instagram-captions', 'how-to-download-twitch-vods'],
     primaryCta: { label: 'Open the transcribe tool', href: '/transcribe/' },
     secondaryCta: { label: 'Video to text tool', href: '/video-to-text/' },
@@ -796,8 +804,14 @@ export const GUIDES: Record<string, GuideContent> = {
         answer:
           'Reels with music, lyrics, little speech or overlapping voices are hard for speech recognition. If the post exposed no caption track and Whisper found no recognisable speech, the panel says so instead of filling in words. Review names, numbers and quotes before using a transcript.',
       },
+      {
+        question: 'Can I download an Instagram video with its caption attached?',
+        answer:
+          'Clipwell does not burn captions into the video file. You can save the public video and copy the written post caption separately from the results panel, or generate a timed transcript and export it as SRT or VTT. Captions are not embedded in the MP4 automatically.',
+      },
     ],
     related: ['instagram-transcript-generator', 'instagram-reels-downloader', 'instagram-audio-downloader'],
+    platforms: ['instagram'],
     relatedGuides: ['how-to-download-instagram-reels', 'how-to-transcribe-a-video-link'],
     primaryCta: { label: 'Open the Instagram downloader', href: '/instagram-video-downloader/' },
     secondaryCta: { label: 'Instagram transcript generator', href: '/instagram-transcript-generator/' },
@@ -806,3 +820,9 @@ export const GUIDES: Record<string, GuideContent> = {
 };
 
 export const GUIDE_SLUGS = Object.keys(GUIDES);
+
+export function guidesForPlatform(platform: PlatformKey): GuideContent[] {
+  return GUIDE_SLUGS.map((slug) => GUIDES[slug]).filter((guide) =>
+    guide.platforms?.includes(platform),
+  );
+}

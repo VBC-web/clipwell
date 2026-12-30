@@ -5,6 +5,7 @@ import Breadcrumbs from '../components/Breadcrumbs.astro';
 import Downloader from '../components/downloader/Downloader';
 import FaqSection from '../components/FaqSection.astro';
 import Icon from '../components/Icon.astro';
+import RelatedGuides from '../components/RelatedGuides.astro';
 import RelatedPlatforms from '../components/RelatedPlatforms.astro';
 import RelatedTools from '../components/RelatedTools.astro';
 import PlatformIcon from '../components/PlatformIcon.astro';
@@ -12,6 +13,7 @@ import { PLATFORM_CONTENT } from '../data/platform-content';
 import type { PlatformContent } from '../data/platform-content';
 import { SITE } from '../data/site';
 import { PLATFORMS } from '../lib/platforms';
+import { guidesForPlatform } from '../data/guides';
 import { toolsForPlatform } from '../data/tools';
 import {
   breadcrumbJsonLd,
@@ -36,6 +38,7 @@ const { content } = Astro.props;
 const platform = PLATFORMS[content.key];
 const path = `/${platform.slug}/`;
 const hasRelatedTools = toolsForPlatform(content.key).length > 0;
+const platformGuides = guidesForPlatform(content.key);
 const breadcrumbs = [
   { label: 'Home', href: '/' },
   { label: `${platform.name} downloader` },
@@ -47,7 +50,7 @@ const pageJsonLd = [
     name: content.metaTitle,
     description: content.metaDescription,
     path,
-    dateModified: '2026-11-07',
+    dateModified: '2026-12-30',
   }),
   webApplicationJsonLd({
     name: `${platform.name} Video Downloader — Clipwell`,
@@ -257,6 +260,16 @@ const pageJsonLd = [
       description={`Answers specific to ${platform.name} links, formats, captions and access limits.`}
     />
   </div>
+
+  {platformGuides.length > 0 && (
+    <div class="container-page mt-16 md:mt-20">
+      <RelatedGuides
+        guides={platformGuides}
+        title={`${platform.name} guides`}
+        description={`Walkthroughs for saving ${platform.name} media, captions and transcripts without an account.`}
+      />
+    </div>
+  )}
 
   {hasRelatedTools && (
     <div class="container-page mt-16 md:mt-20">
