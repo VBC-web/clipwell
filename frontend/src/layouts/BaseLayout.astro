@@ -6,6 +6,7 @@ import '../styles/global.css';
 import { SITE } from '../data/site';
 import { SITE_URL, organizationJsonLd } from '../lib/seo';
 import { API_BASE } from '../lib/api';
+import newsreaderLatinFont from '@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2?url';
 
 interface Props {
   title?: string;
@@ -80,8 +81,14 @@ const apiOrigin = (() => {
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <link rel="alternate" type="text/markdown" href="/llms.txt" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href={newsreaderLatinFont}
+      crossorigin
+    />
     <meta name="msvalidate.01" content="A7D5EDF1EB1C7CD4816D1A0F93FF42B6" />
-    {apiOrigin && <link rel="preconnect" href={apiOrigin} crossorigin />}
     {apiOrigin && <link rel="dns-prefetch" href={apiOrigin} />}
     <script is:inline>
       (function () {
